@@ -1,0 +1,1370 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ベリーズ記録">
+<meta name="theme-color" content="#b3261e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>ベリーズ管理記録</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15100f);--ink:light-dark(#22161a,#f0e8ea);--mute:light-dark(#6a5a5e,#b5a3a7);--berry:light-dark(#b3261e,#8e1f19);--leaf:light-dark(#1d5b38,#163f28);--hl:light-dark(#fbeef0,#2a1a1d);--water:light-dark(#1474c4,#5aa9ec);--warn:light-dark(#d2452b,#ff8a70);--okc:light-dark(#1f7a45,#7fd39f);--line:light-dark(#e2d6d8,#3a2c2f);--panel:light-dark(#fdf8f8,#1d1517)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Yu Gothic UI","Meiryo","Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip}
+header{background:var(--berry);color:#fff;padding:8px max(3vw,14px);display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10}
+h1{font-size:21px;margin:0;font-weight:800;cursor:pointer;white-space:nowrap}
+nav{display:flex;flex-wrap:wrap;gap:6px}
+header button{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5);min-height:44px;font-size:15px;padding:0 12px}
+header button[aria-current=true]{background:#fff;color:var(--berry);font-weight:700}
+main{padding:16px max(3vw,14px) 90px;max-width:1280px;margin:0 auto}
+h2{font-size:22px;margin:4px 0 12px;line-height:1.25}
+h3{font-size:17px;margin:18px 0 8px}
+[hidden]{display:none!important}
+button{font:inherit;font-size:16px;min-height:48px;min-width:48px;padding:0 16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--water)}
+button.primary{background:var(--water);border-color:var(--water);color:#fff;font-weight:700;font-size:18px;min-width:10em}
+button.danger{color:var(--warn);border-color:var(--warn)}
+button.small{min-height:36px;font-size:14px;padding:0 10px}
+button:focus-visible{outline:3px solid var(--water)}
+.meta{font-size:14px;color:var(--mute)}
+fieldset{border:1px solid var(--line);border-radius:10px;padding:10px 14px 14px;margin:0 0 14px;background:var(--panel)}
+legend{font-weight:700;padding:0 6px}
+.row{display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5em,1fr));gap:10px 12px}
+.row .wide{grid-column:1/-1}
+label{display:grid;gap:3px;font-size:14px;color:var(--mute)}
+input,select,textarea{font:inherit;font-size:18px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:48px;width:100%}
+input:focus,textarea:focus,select:focus{outline:3px solid color-mix(in srgb,var(--water) 45%,transparent);border-color:var(--water)}
+input.bad{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,var(--bg))}
+input.carry{color:var(--mute)}
+textarea{min-height:80px}
+.chk{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:17px;min-height:48px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.chk input{width:26px;min-height:26px;height:26px;flex:none}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:8px}
+.sub{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:14px}
+.sub label{min-width:9em}
+.tabs{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex-wrap:wrap}
+.tabs button{border:0;border-radius:0;font-size:16px}
+.tabs button[aria-pressed=true]{background:var(--berry);color:#fff;font-weight:700}
+.tabs button .dot{color:var(--okc);font-weight:900}
+.tabs button[aria-pressed=true] .dot{color:#fff}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child,td.l,th.l{text-align:left}
+td.memo{white-space:normal;min-width:12em;max-width:28em;text-align:left}
+thead th{font-size:13px;color:var(--mute);border-bottom:2px solid var(--ink);vertical-align:bottom}
+td.bad{color:var(--warn);font-weight:700}
+tbody.click tr{cursor:pointer}
+tbody.click tr:hover{background:var(--hl)}
+table.in td{padding:4px 5px;vertical-align:middle}
+table.in input{min-height:44px;font-size:17px;padding:4px 6px;width:6em;text-align:right}
+table.in td.c{color:var(--mute);font-size:15px}
+table.in td.c b{color:var(--ink);font-size:16px}
+table.in th:first-child,table.in td:first-child{position:sticky;left:0;background:var(--panel);z-index:1}
+.gr td:first-child{white-space:normal;min-width:12em;max-width:18em;font-size:14px}
+.gr td:first-child small{display:block;color:var(--mute);font-size:12px}
+.gr td.avg{font-weight:800;color:var(--ink)}
+.errs{border:2px solid var(--warn);border-radius:10px;background:color-mix(in srgb,var(--warn) 8%,var(--bg));padding:10px 14px;margin:0 0 14px;color:var(--warn)}
+.errs ul{margin:0;padding-left:1.2em}
+.empty{border:2px dashed var(--line);border-radius:14px;padding:26px;text-align:center;color:var(--mute)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30;max-width:90vw}
+.toast.on{opacity:1}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:40;padding:16px}
+.dlg>div{background:var(--bg);border-radius:12px;padding:20px;max-width:560px;width:100%;max-height:90vh;overflow:auto}
+.path{font-family:ui-monospace,Consolas,monospace;font-size:14px;overflow-wrap:anywhere;background:var(--panel);padding:8px 10px;border-radius:6px}
+.ok{color:var(--okc);font-weight:700}
+.ecNow{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin:0 0 14px;padding:10px 16px;border-radius:10px;background:var(--panel);border:1px solid var(--line);font-size:16px}.ecNow b{font-size:24px;color:var(--ink)}.ng{color:var(--warn);font-weight:700}
+.pre{display:inline-block;background:#ffd23f;color:#3a2a00;font-weight:800;font-size:14px;padding:2px 10px;border-radius:6px}
+.bar .preBtn{background:#ffd23f;color:#3a2a00;border-color:#e0b400;font-weight:700;min-width:9em}
+.bar.saveBar{margin-top:3cm;padding-top:14px;border-top:1px dashed var(--line)}
+.draftNote{padding:10px 12px;border:2px solid #e0b400;border-radius:10px;background:color-mix(in srgb,#ffd23f 16%,var(--bg));margin-bottom:12px}
+.todo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+.todo button{display:grid;gap:6px;text-align:left;padding:20px 22px;border-radius:14px;min-height:150px;align-content:start;background:var(--panel)}
+.todo button b{font-size:26px}
+.todo button.done{border-color:var(--okc)}
+.todo button.free{border-color:var(--line)}
+.todo button.need{border:2px solid #c62828}
+.todo button.pre{border:2px solid #e0a100}
+.todo .band{display:flex;align-items:center;justify-content:center;height:1cm;margin:-20px -22px 4px;border-radius:12px 12px 0 0;color:#fff;font-size:18px;font-weight:800;letter-spacing:.1em}
+.todo .need .band{background:#c62828;animation:blink 1s steps(1,end) infinite}
+.todo .pre .band{background:#e0a100;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+@keyframes blink{50%{opacity:.15}}
+.todo .st{font-size:14px;font-weight:700}
+.todo .done .st{color:var(--okc)}.todo .need .st{color:var(--berry)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px;margin:10px 0}
+.card{border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--panel)}
+.card dt{font-size:13px;color:var(--mute)}
+.card dd{margin:0;font-size:21px;font-weight:800}
+.card.bad dd{color:var(--warn)}
+#latest{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin:18px 0}
+.hpanel{border:1px solid var(--line);border-radius:14px;padding:12px 16px;background:var(--panel)}
+.hpanel h3{margin:0 0 6px;font-size:18px}
+.hpanel .big{font-size:38px;font-weight:800;line-height:1.1;color:var(--ink)}.hpanel .big small{font-size:18px;font-weight:700}
+.hpanel .dlt{display:block;font-size:13px;color:var(--mute);margin-bottom:6px}
+.hpanel table.mini{width:100%;font-size:14px;margin-top:6px}.hpanel table.mini td,.hpanel table.mini th{padding:3px 6px}
+.rates{display:grid;gap:8px}.rate{display:grid;grid-template-columns:7em 1fr 4.2em 4.5em;align-items:center;gap:8px;font-size:15px}
+.rate .rl{font-weight:700}.rate b{text-align:right;font-size:18px}.rate .dlt{display:inline;margin:0;text-align:right}
+.bar2{height:10px;border-radius:5px;background:var(--line);overflow:hidden}.bar2 i{display:block;height:100%;background:#257de0;border-radius:5px}
+.lais{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:10px}
+.sticky{position:sticky;top:var(--hh,60px);z-index:5;background:var(--leaf);color:#fff;border-radius:10px;padding:8px 14px;display:flex;flex-wrap:wrap;gap:4px 22px;margin-bottom:12px;font-size:15px}
+.sticky b{font-size:19px}
+.routine td,.routine th{text-align:center}.routine td:first-child,.routine td:nth-child(2){text-align:left}
+.gcharts,.glegend{--c1:light-dark(#257de0,#338ced);--c2:light-dark(#f47230,#e76624);--c3:light-dark(#00b894,#00a888);}
+.gcharts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px;margin:8px 0 18px}
+.gchart{border:1px solid var(--line);border-radius:10px;padding:8px 10px 4px;background:var(--panel);position:relative}
+.gchart h4{margin:0;font-size:15px}.gchart h4 span{font-weight:400;color:var(--mute);font-size:13px}
+.gchart svg{display:block;width:100%;height:auto;overflow:visible}
+.gchart .ax{font-size:11px;fill:var(--mute)}.gchart .grid{stroke:var(--line);stroke-width:1}
+.gchart .tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 9px;border-radius:8px;white-space:nowrap;z-index:3;transform:translate(-50%,-110%)}
+.glegend{display:flex;gap:16px;align-items:center;font-size:14px;color:var(--ink)}.glegend i{display:inline-block;width:18px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.set td{padding:3px 4px}.set input,.set select{min-height:40px;font-size:15px;padding:3px 6px}
+.set input.n{width:6em;text-align:right}
+.status{font-size:14px;opacity:.95}
+
+/* ===== iPad 用: 押しやすい大きさ ===== */
+button{min-height:52px;font-size:18px;padding:10px 18px;border-radius:12px}
+button.small{min-height:44px;font-size:16px;padding:8px 14px}
+input,select,textarea{min-height:50px;font-size:19px}
+#nav button{min-height:48px;font-size:17px}
+.tabs button{min-height:50px;font-size:18px;padding:8px 18px}
+.chk{min-height:56px;font-size:19px}.chk input{width:30px;height:30px;min-height:30px}
+.todo button{min-height:170px}.todo button b{font-size:28px}
+header{padding-top:max(8px,env(safe-area-inset-top))}
+main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+.bkup{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;margin:8px 0}
+.bkup button{min-height:80px;font-size:22px;font-weight:800}
+#offline{display:none;background:#5d4037;color:#fff;text-align:center;font-size:15px;padding:4px}
+body.off #offline{display:block}
+</style>
+</head>
+<body>
+<div id="offline">オフラインで使っています（記録はこの iPad に保存されます）</div>
+<header>
+  <h1 id="home">🍓 ベリーズ管理記録</h1>
+  <nav id="nav">
+    <button data-v="home">ホーム</button>
+    <button data-v="kansui">潅水入力</button>
+    <button data-v="ec">EC/pH入力</button>
+    <button data-v="growth">生育調査入力</button>
+    <button data-v="weather">外気象</button>
+    <button data-v="env">環境確認</button>
+    <button data-v="machine">機械チェック</button>
+    <button data-v="fert">肥料の作成</button>
+    <button data-v="list">記録一覧</button>
+    <button data-v="settings">設定</button>
+  </nav>
+  <span class="status" id="status"></span>
+</header>
+<main>
+  <section id="v-home">
+    <div class="sub">
+      <label>入力者<select id="who"></select></label>
+      <label>日付<input type="date" id="homeDate"></label>
+    </div>
+    <h3 id="todoTitle">今日の入力</h3>
+    <div class="todo" id="todo"></div>
+    <div class="cards" id="latest"></div>
+    <details><summary class="meta">週間ルーティン (Numbers「週間ルーティン」より)</summary><div class="scroll" id="routine"></div></details>
+  </section>
+  <section id="v-kansui" hidden></section>
+  <section id="v-ec" hidden></section>
+  <section id="v-growth" hidden></section>
+  <section id="v-weather" hidden></section>
+  <section id="v-env" hidden></section>
+  <section id="v-machine" hidden></section>
+  <section id="v-fert" hidden></section>
+  <section id="v-list" hidden>
+    <h2>記録一覧</h2>
+    <div class="sub"><div class="tabs" id="listKinds"></div><span id="listHouses"></span></div>
+    <div class="sub">
+      <span class="tabs" id="lPeriod"></span>
+      <label>から<input type="date" id="lFrom"></label>
+      <label>まで<input type="date" id="lTo"></label>
+      <button id="btnCsv">CSVで書き出し</button>
+    </div>
+    <p class="meta">行をタップすると修正できます。他の人の記録は OneDrive の同期が終わると出てきます (通常は数秒〜1分)。</p>
+    <div class="scroll" id="listTable"></div>
+  </section>
+  <section id="v-settings" hidden></section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const today=()=>iso(new Date());
+const addDays=(s,n)=>{const d=new Date(s+"T00:00");d.setDate(d.getDate()+n);return iso(d)};
+const dow=s=>new Date(s+"T00:00").getDay();
+const monday=s=>addDays(s,-((dow(s)+6)%7));
+const isoWeek=s=>{const d=new Date(s+"T00:00");d.setDate(d.getDate()+3-(d.getDay()+6)%7);const y=new Date(d.getFullYear(),0,4);return 1+Math.round(((d-y)/864e5-3+(y.getDay()+6)%7)/7)};
+const md=s=>{if(!s)return"";const[,m,d]=s.split("-");return `${+m}/${+d}(${"日月火水木金土"[dow(s)]})`};
+const num=v=>{if(v===""||v==null)return null;const n=+String(v).replace(/,/g,"").replace(/[０-９．]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0));return Number.isFinite(n)?n:null};
+const f=(v,d=1)=>v==null||!Number.isFinite(v)?"—":v.toLocaleString("ja-JP",{maximumFractionDigits:d,minimumFractionDigits:0});
+const pct=v=>v==null||!Number.isFinite(v)?"—":(v*100).toFixed(1)+"%";
+const LS={get:(k,d)=>{try{return JSON.parse(localStorage.getItem("berrys."+k))??d}catch(e){return d}},set:(k,v)=>localStorage.setItem("berrys."+k,JSON.stringify(v)),del:k=>localStorage.removeItem("berrys."+k)};
+
+// ================= 既定の設定 (Numbers「2026管理 ベリーズ」「ベリーズ生育調査2026」より) =================
+const DEF={
+  users:["二アン","アン","小川","ダリン","ロアト","ソニー","ダネ","足立"],
+  // 株あたり1回の潅水量 (ml) の設定履歴。from の日から次の変更までこの値で計算する (Numbers「潅水量」の株/ml より)
+  ecSetHistory:[{from:"2026-08-05",house:"5号棟",ec:"",ph:5.6,memo:"5号棟のみ"},{from:"2026-10-04",house:"5号棟",ec:0.5,ph:5.6,memo:"5号棟のみ"},{from:"2026-10-06",house:"1号棟",ec:0.6,ph:5.6,memo:"1号棟のみ"},{from:"2026-10-08",house:"4号棟",ec:0.5,ph:5.6,memo:"4号棟のみ"},{from:"2026-10-11",house:"全棟",ec:0.6,ph:5.6,memo:""},{from:"2026-10-11",house:"4号棟",ec:0.5,ph:5.6,memo:"4号棟のみ"},{from:"2026-10-11",house:"5号棟",ec:0.5,ph:5.6,memo:"5号棟のみ"},{from:"2026-10-26",house:"1号棟",ec:0.7,ph:5.7,memo:"1号棟のみ"},{from:"2026-10-26",house:"4号棟",ec:0.7,ph:5.7,memo:"4号棟のみ"},{from:"2026-11-01",house:"全棟",ec:0.7,ph:5.7,memo:""},{from:"2026-11-16",house:"1号棟",ec:0.8,ph:5.7,memo:"1号棟のみ"},{from:"2026-11-16",house:"4号棟",ec:0.8,ph:5.7,memo:"4号棟のみ"},{from:"2026-11-22",house:"全棟",ec:0.8,ph:5.7,memo:""}],
+  mlHistory:[{from:"2026-08-07",ml:50,memo:"定植"},{from:"2026-08-20",ml:40,memo:""},{from:"2026-09-10",ml:30,memo:""},{from:"2026-10-20",ml:40,memo:""}],
+  // 系統: 面積(㎡)・ベット長(m)・株間(m)・廃液メーター (m3=音波・㎥表示 / L=回転・L表示)
+  systems:[
+    {name:"1系統",area:408,bed:282,pitch:0.115,meters:[]},
+    {name:"2系統",area:1080,bed:863,pitch:0.115,meters:[{label:"メーター1(音波)",unit:"m3"},{label:"メーター2(回転)",unit:"L"}]},
+    {name:"3系統",area:1080,bed:863,pitch:0.115,meters:[{label:"廃液メーター",unit:"m3"}]},
+    {name:"4系統",area:1080,bed:863,pitch:0.115,meters:[]},
+    {name:"5系統",area:1080,bed:863,pitch:0.115,meters:[]},
+    {name:"6系統",area:1044,bed:833,pitch:0.115,meters:[]},
+    {name:"7系統",area:1044,bed:833,pitch:0.115,meters:[]},
+    {name:"8系統",area:1044,bed:833,pitch:0.1,meters:[{label:"廃液メーター",unit:"m3"}]},
+    {name:"9系統",area:1044,bed:833,pitch:0.1,meters:[{label:"廃液メーター",unit:"m3"}]},
+    {name:"10系統",area:1044,bed:836,pitch:0.1,meters:[]},
+    {name:"11系統",area:1044,bed:836,pitch:0.1,meters:[]}
+  ],
+  // 号棟: sides=給液・廃液を測る列 / medium=培地内 / checks=チェック項目 / daily=毎日 (false なら日曜だけ)
+  houses:[
+    {name:"0号棟",sides:[""],medium:false,checks:["真呼吸","加温期 西","加温期 東","灯油 西","灯油 東"],days:[1,0,0,0,0,0,0]},
+    {name:"1号棟",sides:["西","東"],medium:true,checks:["真呼吸","加温期 西","加温期 東"],daily:true},
+    {name:"2号棟",sides:["西","東"],medium:false,checks:["真呼吸","加温期 西","加温期 東","重油"],daily:false},
+    {name:"3号棟",sides:["西","東"],medium:false,checks:["真呼吸","加温期 西","加温期 東","重油"],daily:false},
+    {name:"4号棟",sides:["西","東"],medium:true,checks:["真呼吸","加温期 西","加温期 東","重油"],daily:true},
+    {name:"5号棟",sides:["西","東"],medium:false,checks:["真呼吸","加温期 西","加温期 東","重油"],daily:false}
+  ],
+  growth:{houses:[{name:"1号棟",density:7.3},{name:"4号棟",density:8.7}],plants:6,leafCoef:1.48},
+  envHouses:["1号棟","4号棟"],
+  ranges:{ec:[0,3],ph:[3.5,9.5],solar:[0,40]}
+};
+// 生育調査の項目 (Numbers「原本」と同じ)
+const GITEMS=[
+  {k:"len",label:"葉身長",note:"2cm以上で若い方から4葉目",unit:"cm"},
+  {k:"no",label:"葉身長を測定した葉の番号",unit:"番"},
+  {k:"old",label:"一番古い葉の番号",unit:"番"},
+  {k:"flw",label:"開花花房",unit:"番"},
+  {k:"hrv",label:"収穫花房",unit:"番"},
+  {k:"bud",label:"芽数(2cm以上)",unit:"個/株"},
+  {k:"fruit",label:"着果数",note:"果実が太り始める",unit:"個"},
+  {k:"dist",label:"開花距離",note:"1花咲き始めたものの花の首元から株元まで。生育調査株と同じ品種なら別の株でも可。8・9は必ず同じ株で",unit:"cm"},
+  {k:"axis",label:"果房軸の太さ",note:"円周の長さを入れる (平均は ÷3.14 で太さにします)",unit:"mm"}
+];
+const ROUTINE=[["給液（EC、PH）","1号棟","1111111"],["","4号棟","1111111"],["","0、2、3、5号棟","0000001"],["培地内（EC、PH）","1号棟","0000001"],["","4号棟","0000001"],["廃液（EC、PH）","1号棟","1111111"],["","4号棟","1111111"],["","0、2、3、5号棟","0000001"],["潅水量","アクアビート本体","1111111"],["","アクアビートソフト","1111111"],["廃液量","1、4号棟","1111111"],["ハウスナビ","積算日射量","1111111"],["","外気象データ","1111111"],["","日出日の入","1111111"],["そうじ","ディスクフィルター","0100010"],["","ボールタップフィルター","0100010"],["","外気導入ネット","0000001"],["アクアクロールT補充","","0000010"],["機械のチェック","加温機のファン動作","1111111"],["","外気導入ファンの動作と機械の熱さ","1111111"],["","巻き上げ換気の動作と換気幅の均一具合","1111111"]];
+
+let S=JSON.parse(JSON.stringify(DEF)), SS={}, R=[], INFO={}, cur=null;
+const settings=()=>S;
+function mergeSettings(saved){
+  const s=JSON.parse(JSON.stringify(DEF));
+  if(saved&&typeof saved==="object"){for(const k of Object.keys(DEF))if(saved[k]!=null&&saved[k]!=="")s[k]=saved[k];}
+  s.growth=Object.assign({},DEF.growth,s.growth||{});s.ranges=Object.assign({},DEF.ranges,s.ranges||{});
+  return s;
+}
+
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2600)}
+// ================= この iPad の中の保存（IndexedDB）。今までのサーバーの代わり =================
+// しくみは今までと同じ: 1回の保存 = 1つの版。上書きせずに版を足し、一番新しい版を表示します。
+const APP_VER="2026.12.17-1";
+const BUILTIN_IMPORTS=[];
+const KINDS={kansui:r=>r.date,ec:r=>r.date+"_"+r.house,growth:r=>"w"+r.week+"_"+r.house,weather:r=>r.date,env:r=>r.date+"_"+r.house,machine:r=>r.date,calib:r=>r.date+"_"+r.lid,chlorine:r=>r.date+"_"+r.lid,fert:r=>"f"+r.lid,recipe:r=>"r"+r.lid,draft:r=>r.dkey};
+const DB={db:null,recs:[],sets:[]};
+const rid8=()=>Math.random().toString(16).slice(2,8);
+function idb(){return new Promise((res,rej)=>{const q=indexedDB.open("berrys",1);q.onupgradeneeded=()=>{const d=q.result;d.createObjectStore("recs",{keyPath:"id"});d.createObjectStore("sets",{keyPath:"id"});d.createObjectStore("meta")};q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}
+const all=st=>new Promise((res,rej)=>{const q=DB.db.transaction(st).objectStore(st).getAll();q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)});
+function putMany(st,items){return new Promise((res,rej)=>{if(!items.length)return res();const t=DB.db.transaction(st,"readwrite");const o=t.objectStore(st);items.forEach(x=>o.put(x));t.oncomplete=()=>res();t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error||new Error("保存できませんでした（iPad の空き容量を確かめてください）"))})}
+function sanitize(v,depth){if(depth>5)return null;if(v===null||v===undefined)return "";if(typeof v==="boolean")return v;if(typeof v==="number")return Number.isFinite(v)?v:"";if(typeof v==="string")return v.slice(0,2000);if(Array.isArray(v))return v.slice(0,200).map(x=>sanitize(x,depth+1));if(typeof v==="object"){const o={};let n=0;for(const k of Object.keys(v)){if(++n>300)break;if(k==="__proto__"||k==="constructor"||k==="prototype")continue;o[String(k).slice(0,60)]=sanitize(v[k],depth+1)}return o}return ""}
+const bad=m=>Object.assign(new Error(m),{status:400});
+function cleanRecord(b){
+  const kind=String(b.kind||"");if(!KINDS[kind])throw bad("記録の種類がちがいます");
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(String(b.date||"")))throw bad("日付を入れてください");
+  const r={kind,date:b.date,user:String(b.user||"").slice(0,40),house:String(b.house||"").slice(0,20),data:sanitize(b.data||{},0),deleted:!!b.deleted};
+  if((kind==="ec"||kind==="env")&&!r.house)throw bad("号棟を選んでください");
+  if(kind==="growth"){r.week=Math.round(+b.week);if(!(r.week>=1&&r.week<=60))throw bad("何週目かを入れてください");if(!r.house)throw bad("号棟を選んでください")}
+  if(["calib","chlorine","fert","recipe"].includes(kind)){r.lid=String(b.lid||"");if(!/^[a-z0-9]{4,16}$/.test(r.lid))throw bad("記録の番号がちがいます")}
+  if(kind==="draft"){r.dkey=String(b.dkey||"");if(!/^(kansui|ec|growth|weather|env|machine|fert|recipe)\|[^\\/]{1,60}$/.test(r.dkey))throw bad("仮登録の種類がちがいます")}
+  r.key=KINDS[kind](r);return r;
+}
+// 同じ時刻の版が重ならないように、保存時刻は必ず前より後にする
+let lastStamp="";
+function stampNow(){let t=new Date().toISOString();if(t<=lastStamp)t=new Date(Date.parse(lastStamp)+1).toISOString();lastStamp=t;return t}
+const recId=r=>r.kind+"|"+r.key+"|"+r.savedAt+"|"+(r.rid||"");
+async function saveRec(r){r.savedAt=stampNow();r.host="iPad";r.rid=rid8();r.id=recId(r);await putMany("recs",[r]);DB.recs.push(r);return r}
+function latestOf(kind,key){let b=null;for(const r of DB.recs)if(r.kind===kind&&r.key===key&&(!b||String(r.savedAt)>String(b.savedAt)))b=r;return b}
+function loadAllLocal(){const latest=new Map(),count=new Map();for(const r of DB.recs){const id=r.kind+"|"+r.key;count.set(id,(count.get(id)||0)+1);const c=latest.get(id);if(!c||String(r.savedAt)>String(c.savedAt))latest.set(id,r)}
+  const list=[];for(const [id,r] of latest)if(!r.deleted){const o=Object.assign({},r,{versions:count.get(id)});delete o.id;delete o.rid;list.push(o)}list.sort((a,b)=>(b.date||"").localeCompare(a.date||""));return JSON.parse(JSON.stringify(list))}
+const curSettings=()=>{let b=null;for(const x of DB.sets)if(!b||x.savedAt>b.savedAt)b=x;if(!b)return {};const o=JSON.parse(JSON.stringify(b));delete o.id;return o};
+let impSeq=0;const IMP_BASE=BUILTIN_IMPORTS.length?new Date(Math.min(...BUILTIN_IMPORTS.map(f=>Date.parse(f.at+"Z")))+60000).toISOString().slice(0,19):"2026-01-01T00:00:00";
+async function runImportsLocal(){
+  let added=0,skipped=0,badN=0;const have=new Set(DB.recs.map(r=>r.kind+"|"+r.key)),fixed=new Set(DB.recs.filter(r=>r.fixId).map(r=>r.fixId)),batch=[];
+  for(const f of BUILTIN_IMPORTS)for(const src of f.records){
+    let rec;try{rec=cleanRecord(src)}catch(e){badN++;continue}
+    const fixId=/^[\w-]{1,40}$/.test(String(src.fixId||""))?src.fixId:"";
+    if(fixId){if(fixed.has(fixId)){skipped++;continue}rec.fixId=fixId}
+    if(fixId&&src.ifUntouched){const c=latestOf(rec.kind,rec.key);if(c&&!c.imported){skipped++;continue}}
+    else if(have.has(rec.kind+"|"+rec.key)){skipped++;continue}
+    // 取り込みの版は、取り込みファイルを作った時刻にする（あとでパソコン版や iPad で直した記録の方が新しくなるように）
+    /* 「直していなければ更新」は元の取り込み直後の時刻にして、人が直した版より古くする */
+    rec.imported=f.file;rec.savedAt=new Date(Date.parse((src.ifUntouched?IMP_BASE:f.at)+"Z")+(++impSeq)).toISOString();rec.host="iPad";rec.rid=rid8();rec.id=recId(rec);batch.push(rec);DB.recs.push(rec);have.add(rec.kind+"|"+rec.key);if(fixId)fixed.add(fixId);added++;
+  }
+  await putMany("recs",batch);return {added,skipped,bad:badN};
+}
+let dbReady=null;
+function dbInit(){if(!dbReady)dbReady=(async()=>{
+  if(!window.indexedDB)throw new Error("この画面では記録を保存できません。Safari のプライベートブラウズを切ってください。");
+  DB.db=await idb();DB.recs=await all("recs");DB.sets=await all("sets");
+  for(const r of DB.recs)if(r.savedAt>lastStamp)lastStamp=r.savedAt;
+  try{if(navigator.storage&&navigator.storage.persist)DB.persist=await navigator.storage.persist()}catch(e){}
+  const n=await runImportsLocal();if(n.added)setTimeout(()=>toast(`Numbers の過去データを ${n.added} 件 取り込みました`),800);
+})();return dbReady}
+async function api(p,body){
+  await dbInit();
+  const post=body!==undefined, u=new URL(p,location.href), path=u.pathname.replace(/^.*\/api\//,"/api/");
+  if(path==="/api/info")return {dataDir:"この iPad の中（書き出しで OneDrive に保存できます）",configured:true,writable:true,host:"iPad",persist:!!DB.persist,count:DB.recs.length};
+  if(path==="/api/config")return {ok:true};
+  if(path==="/api/settings"){
+    if(!post)return curSettings();
+    const cur=curSettings();
+    if(!body.force&&(cur.savedAt||"")!==(body.baseSavedAt||""))return {error:"conflict",latest:cur,conflict:true};
+    const st=sanitize(body.settings||{},0);st.savedAt=stampNow();st.host="iPad";st.id="settings_"+st.savedAt+"_"+rid8();
+    await putMany("sets",[st]);DB.sets.push(st);const o=Object.assign({},st);delete o.id;return o;
+  }
+  if(path==="/api/records"){
+    if(!post)return loadAllLocal();
+    const rec=cleanRecord(body), cur=latestOf(rec.kind,rec.key);
+    if(!body.force&&cur&&!cur.deleted&&cur.savedAt!==(body.baseSavedAt||null))return {error:"conflict",latest:cur,conflict:true};
+    if(!body.force&&cur&&cur.deleted&&body.baseSavedAt&&cur.savedAt!==body.baseSavedAt)return {error:"conflict",latest:cur,conflict:true};
+    const r=await saveRec(rec);const o=Object.assign({},r);delete o.id;delete o.rid;return o;
+  }
+  if(path==="/api/import"){if(!post)return BUILTIN_IMPORTS.map(f=>({file:f.file,source:f.source,count:f.records.length}));return runImportsLocal()}
+  if(path==="/api/history"){const k=u.searchParams.get("kind"),key=u.searchParams.get("key");return DB.recs.filter(r=>r.kind===k&&r.key===key).sort((a,b)=>String(b.savedAt).localeCompare(String(a.savedAt)))}
+  throw new Error("見つかりません: "+p);
+}
+// ---------- 書き出し・読み込み（1つのファイル） ----------
+// 書き出しファイルには、すべての版（削除や修正の履歴も）と設定の履歴が入ります。
+// 今のアプリ（パソコン版）の「iPad版へ移すファイルを書き出す」で作ったファイルも同じ形です。
+function backupObject(){return {format:"berrys-backup",version:1,app:"ベリーズ管理記録",exportedAt:new Date().toISOString(),from:"iPad",records:DB.recs.map(r=>{const o=Object.assign({},r);delete o.id;return o}),settings:DB.sets.map(x=>{const o=Object.assign({},x);delete o.id;return o})}}
+async function exportBackup(){
+  await dbInit();
+  const d=new Date(),p=n=>String(n).padStart(2,"0"),name=`ベリーズ記録_${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.json`;
+  const blob=new Blob([JSON.stringify(backupObject())],{type:"application/json"}), file=new File([blob],name,{type:"application/json"});
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});LS.set("lastExport",Date.now());toast("書き出しました。「ファイルに保存」→ OneDrive を選ぶと OneDrive に入ります");renderSettingsIfOpen();return}
+  }catch(e){if(e&&e.name==="AbortError")return}
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);
+  LS.set("lastExport",Date.now());toast("「ダウンロード」に保存しました。ファイル App で OneDrive に移せます");renderSettingsIfOpen();
+}
+function renderSettingsIfOpen(){if(view==="settings")renderSettings(true)}
+async function importBackup(file){
+  await dbInit();
+  let j;try{j=JSON.parse(await file.text())}catch(e){return toast("このファイルは読めません（書き出したファイルを選んでください）")}
+  if(!j||j.format!=="berrys-backup"||!Array.isArray(j.records))return toast("ベリーズ管理記録の書き出しファイルではありません");
+  const have=new Set(DB.recs.map(r=>r.kind+"|"+r.key+"|"+r.savedAt+"|"+(r.host||"")+"|"+JSON.stringify(r.data).length));
+  const addR=[];let skip=0,badN=0;const impHave=new Set(DB.recs.filter(r=>r.imported).map(r=>r.kind+"|"+r.key+"|"+(r.fixId||"")+"|"+JSON.stringify(r.data)));
+  for(const src of j.records){
+    let r;try{r=cleanRecord(src)}catch(e){badN++;continue}
+    if(!src.savedAt||!/^\d{4}-\d\d-\d\dT/.test(src.savedAt)){badN++;continue}
+    r.savedAt=src.savedAt;r.host=String(src.host||"").slice(0,60);if(src.imported)r.imported=String(src.imported).slice(0,80);if(src.fixId)r.fixId=String(src.fixId).slice(0,40);
+    const sig=r.kind+"|"+r.key+"|"+r.savedAt+"|"+r.host+"|"+JSON.stringify(r.data).length;if(have.has(sig)){skip++;continue}have.add(sig);
+    // Numbers からの取り込み分は、同じ中身がもう入っていれば飛ばす（パソコン版と iPad の両方で取り込んでいるため）
+    if(r.imported&&impHave.has(r.kind+"|"+r.key+"|"+(r.fixId||"")+"|"+JSON.stringify(r.data))){skip++;continue}
+    r.rid=rid8();r.id=recId(r);addR.push(r);
+  }
+  const haveS=new Set(DB.sets.map(x=>x.savedAt+"|"+(x.host||""))),addS=[];
+  for(const src of (j.settings||[])){if(!src||!src.savedAt||haveS.has(src.savedAt+"|"+(src.host||"")))continue;const st=sanitize(src,0);st.id="settings_"+st.savedAt+"_"+rid8();addS.push(st);haveS.add(src.savedAt+"|"+(src.host||""))}
+  const latestBefore=new Map(loadAllLocal().map(r=>[r.kind+"|"+r.key,r.savedAt]));
+  const ok=await dialog(`<p><b>${esc(file.name)}</b> を読み込みます。</p><ul><li>新しく入る記録の版: <b>${addR.length}</b> 件</li><li>すでに入っている版（飛ばします）: ${skip} 件</li>${badN?`<li class="ng">読めなかった行: ${badN} 件</li>`:""}<li>設定の版: ${addS.length} 件</li></ul><p class="meta">今の記録は消えません。同じ日の記録が両方にあるときは、あとで保存した方が表示されます。</p>`,[{label:"読み込む",value:true,cls:"primary"},{label:"やめる",value:false}]);
+  if(!ok)return;
+  await putMany("recs",addR);DB.recs.push(...addR);await putMany("sets",addS);DB.sets.push(...addS);
+  for(const r of addR)if(r.savedAt>lastStamp)lastStamp=r.savedAt;for(const x of addS)if(x.savedAt>lastStamp)lastStamp=x.savedAt;
+  await loadAll();restMemo.clear();
+  const changed=loadAllLocal().filter(r=>latestBefore.get(r.kind+"|"+r.key)!==r.savedAt).length;
+  toast(`読み込みました（表示が変わった記録 ${changed} 件）`);renderSettings();
+}
+// ---------- オフライン対応（Service Worker） ----------
+if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{});
+const onl=()=>document.body.classList.toggle("off",!navigator.onLine);addEventListener("online",onl);addEventListener("offline",onl);onl();
+
+function dialog(html,buttons){return new Promise(res=>{const d=document.createElement("div");d.className="dlg";d.innerHTML=`<div>${html}<div class="bar" style="margin-top:16px">${buttons.map((b,i)=>`<button data-i="${i}" class="${b.cls||""}">${esc(b.label)}</button>`).join("")}</div></div>`;d.addEventListener("click",e=>{const b=e.target.closest("button[data-i]");if(b){d.remove();res(buttons[+b.dataset.i].value)}});document.body.append(d)})}
+const userOpts=sel=>`<option value="">(選んでください)</option>`+S.users.map(u=>`<option ${u===sel?"selected":""}>${esc(u)}</option>`).join("")+(sel&&!S.users.includes(sel)?`<option selected>${esc(sel)}</option>`:"");
+
+// ================= 画面切り替え =================
+let view="home";
+function show(v,opt){
+  if(cur&&isDirty()&&v!==view&&!confirm("入力中の内容は下書きとしてこの端末に残ります。移動しますか？"))return;
+  if(view==="settings"&&v!=="settings"&&settingsDirty()&&!confirm("設定に保存していない変更があります。保存せずに移動しますか？（変更は消えます）"))return;
+  view=v;
+  for(const s of ["home","kansui","ec","growth","weather","env","machine","fert","list","settings"])$("#v-"+s).hidden=s!==v;
+  // 入力画面は1つだけ残す（同じ id の入力欄が2つあると、隠れた方を読んでしまうため）
+  for(const s of ["kansui","ec","growth","weather","env","machine","fert"])if(s!==v)$("#v-"+s).innerHTML="";
+  $$("#nav button").forEach(b=>b.setAttribute("aria-current",b.dataset.v===v));
+  cur=null;
+  if(v==="home")renderHome();
+  if(v==="kansui")openKansui(opt&&opt.date||homeDate());
+  if(v==="ec")openEC(opt&&opt.date||homeDate(),opt&&opt.house);
+  if(v==="growth")openGrowth(opt&&opt.house,opt&&opt.week);
+  if(v==="weather")openWeather(opt&&opt.date||homeDate());
+  if(v==="machine")openMachine(opt&&opt.date||homeDate());
+  if(v==="fert")openFert(opt||{});
+  if(v==="env")openEnv(opt&&opt.date||addDays(homeDate(),-7),opt&&opt.house);
+  if(v==="list"){if(!$("#lFrom").value&&!$("#lTo").value){const d=periodDays();$("#lTo").value=today();$("#lFrom").value=addDays(today(),-(d-1))}paintListPeriod();renderList()}
+  if(v==="settings")renderSettings();
+  scrollTo(0,0);
+}
+$("#nav").onclick=e=>{const b=e.target.closest("button");if(b)show(b.dataset.v)};
+$("#home").onclick=()=>show("home");
+new ResizeObserver(()=>document.documentElement.style.setProperty("--hh",document.querySelector("header").offsetHeight+6+"px")).observe(document.querySelector("header"));
+
+async function loadAll(){
+  const[s,r,i]=await Promise.all([api("/api/settings"),api("/api/records"),api("/api/info")]);
+  SS=s;S=mergeSettings(s);R=r;INFO=i;restMemo.clear();
+  $("#status").textContent="iPad に保存";
+}
+async function refresh(){try{R=await api("/api/records");restMemo.clear();if(view==="home")renderHome();if(view==="list")renderList()}catch(e){$("#status").textContent="⚠ "+e.message}}
+
+
+const recs=k=>R.filter(r=>r.kind===k);
+const sharedDraft=(kind,key)=>R.find(r=>r.kind==="draft"&&r.dkey===kind+"|"+key)||null;
+async function dropShared(kind,key,quiet){try{await api("/api/records",{kind:"draft",dkey:kind+"|"+key,date:today(),deleted:true,force:true,data:{}})}catch(e){}if(!quiet){R=await api("/api/records");restMemo.clear()}}
+const hasDraft=(kind,pred)=>R.some(r=>r.kind==="draft"&&r.dkey.startsWith(kind+"|")&&pred(r.dkey.slice(kind.length+1)));
+const find=(k,key)=>R.find(r=>r.kind===k&&r.key===key)||null;
+const homeDate=()=>$("#homeDate").value||today();
+
+// ================= 計算 =================
+// その日の株あたりml (設定履歴から)
+function mlHist(src=S){return (Array.isArray(src.mlHistory)?src.mlHistory:[]).filter(x=>x&&x.from&&num(x.ml)!=null).slice().sort((a,b)=>a.from.localeCompare(b.from))}
+function ecHist(src=S){return (Array.isArray(src.ecSetHistory)?src.ecSetHistory:[]).filter(x=>x&&x.from&&x.house).slice().sort((a,b)=>a.from.localeCompare(b.from)||(a.house==="全棟"?-1:b.house==="全棟"?1:a.house.localeCompare(b.house,"ja")))}
+// その号棟・その日に使っている設定 EC/pH（「全棟」の行はすべての号棟に効く。同じ日なら号棟の行が優先）
+function ecSetFor(house,date){let v=null;for(const x of ecHist())if(x.from<=date&&(x.house===house||x.house==="全棟"))v=x;return v}
+// 設定値が前の記録から変わった日の記録だけ、設定値を返す（変更日に記録がないときは、その後の最初の記録に出す）
+function ecSetShown(r){const es=ecSetFor(r.house,r.date);if(!es)return null;let pv=null;for(const x of recs("ec"))if(x.house===r.house&&x.date<r.date&&(!pv||x.date>pv.date))pv=x;const pe=pv?ecSetFor(r.house,pv.date):null;return pe&&String(pe.ec)===String(es.ec)&&String(pe.ph)===String(es.ph)?null:es}
+function mlFor(date){let v=null;for(const x of mlHist())if(x.from<=date)v=num(x.ml);return v}
+// 潅水量: 前日の記録を使って廃液量・残量を出す
+function prevKansui(date){return recs("kansui").filter(r=>r.date<date).sort((a,b)=>b.date.localeCompare(a.date))[0]||null}
+function kansuiCalc(d,date){
+  const prev=prevKansui(date), pd=prev?prev.data:{};
+  const w=find("weather",date), ml=mlFor(date), times=num(d.times), solar=num(w&&w.data.solar!==""?w.data.solar:null)??num(d.solar);
+  const sys=S.systems.map((s,i)=>{
+    const x=(d.sys||{})[i]||{}, act=num(x.act), plants=s.bed&&s.pitch?s.bed/s.pitch:null;
+    const calc=plants&&ml!=null&&times!=null?plants*ml*times/1000:null;
+    const perPlant=act!=null&&plants?act/plants*1000:null;
+    const perMJ=act!=null&&s.area&&solar?act/(s.area/1000)/solar/100:null;
+    const meters=(s.meters||[]).map((m,j)=>{
+      const now=num((x.m||[])[j]), before=num((((pd.sys||{})[i]||{}).m||[])[j]);
+      const amt=now!=null&&before!=null?now-before:null;
+      const rate=amt!=null&&act?(m.unit==="m3"?amt*1000/act:amt/act):null;
+      return {now,amt,rate};
+    });
+    const ratio=act!=null&&calc?act/calc:null;
+    return {act,plants,calc,ratio,perPlant,perMJ,meters};
+  });
+  const tank={};
+  for(const t of ["A","B","acid"]){
+    const use=num((d.use||{})[t]), add=num((d.add||{})[t]), set=num((d.rest||{})[t]);
+    const prevRest=prev?kansuiCalcRest(prev,t):null;
+    tank[t]=set!=null?set:(prevRest!=null?prevRest-(use||0)+(add||0):null);
+  }
+  const total=sys.reduce((a,x)=>a+(x.act||0),0);
+  return {sys,tank,total,prev,solar,ml};
+}
+// 残量は前の記録から順にたどる (深くなりすぎないよう記憶)
+const restMemo=new Map();
+function kansuiCalcRest(rec,t){
+  const k=rec.date+"|"+rec.savedAt+"|"+t;
+  if(restMemo.has(k))return restMemo.get(k);
+  restMemo.set(k,null);
+  const v=kansuiCalc(rec.data,rec.date).tank[t];
+  restMemo.set(k,v);return v;
+}
+// 生育調査: 平均 → 葉数・葉面積・LAI (Numbers「平均値」と同じ計算)
+function gAvg(d,k){const a=((d.v||{})[k]||[]).map(num).filter(v=>v!=null);if(!a.length)return null;const m=a.reduce((x,y)=>x+y,0)/a.length;return k==="axis"?m/3.14:m}
+function growthSeries(house,extra){
+  let list=recs("growth").filter(r=>r.house===house);
+  if(extra){list=list.filter(r=>r.week!==extra.week);list.push(extra)}
+  list.sort((a,b)=>a.week-b.week);
+  const g=S.growth.houses.find(h=>h.name===house)||{density:null}, c=num(S.growth.leafCoef)||1.48;
+  let prev=null;const out=[];
+  for(const r of list){
+    const a={};for(const it of GITEMS)a[it.k]=gAvg(r.data,it.k);
+    const cum=a.no!=null?a.no+3:null, nowL=cum!=null&&a.old!=null?cum-a.old+1:null;
+    const days=prev?(r.date&&prev.r.date?Math.max(1,(new Date(r.date)-new Date(prev.r.date))/864e5):7*(r.week-prev.r.week)):null;
+    const speed=prev&&a.no!=null&&prev.a.no!=null?(a.no-prev.a.no)/days:null;
+    const leaf=a.len!=null?a.len*a.len*c:null;
+    const aSpeed=speed!=null&&leaf!=null?speed*leaf:null;
+    let area=null;
+    if(leaf!=null&&cum!=null)area=prev&&prev.area!=null&&prev.cum!=null&&cum!=null?prev.area+(cum-prev.cum)*leaf:cum*leaf;
+    const perPlant=area!=null&&a.bud!=null?a.bud*area:null;
+    const lai=perPlant!=null&&num(g.density)!=null?perPlant*num(g.density)/10000:null;
+    const o={r,a,cum,nowL,speed,aSpeed,area,perPlant,lai};out.push(o);prev=o;
+  }
+  return out;
+}
+
+// ================= ホーム =================
+function renderHome(){
+  $("#who").innerHTML=userOpts(LS.get("user",""));
+  if(!$("#homeDate").value)$("#homeDate").value=today();
+  const d=homeDate(), sun=dow(d)===0;
+  $("#todoTitle").textContent=`${md(d)} の入力`;
+  const items=[];
+  const k=find("kansui",d);
+  items.push({v:"kansui",o:{date:d},t:"潅水入力",s:k?`入力済み (${esc(k.user)})`:"未入力",done:!!k});
+  const need=S.houses.filter(h=>dueHouse(h,d)), got=need.filter(h=>find("ec",d+"_"+h.name));
+  const nextH=need.find(h=>!find("ec",d+"_"+h.name));
+  items.push({v:"ec",o:{date:d,house:nextH?nextH.name:undefined},t:"EC/pH入力",s:need.map(h=>`${esc(h.name)}${find("ec",d+"_"+h.name)?"✓":""}`).join("・")+(got.length===need.length?"　すべて入力済み":`　あと${need.length-got.length}棟`),done:got.length===need.length});
+  const ws=addDays(d,-dow(d)), we=addDays(ws,6);
+  const gs=S.growth.houses.map(g=>({g,r:recs("growth").find(x=>x.house===g.name&&x.date>=ws&&x.date<=we)}));
+  const gNext=gs.find(x=>!x.r);
+  items.push({v:"growth",o:{house:gNext?gNext.g.name:gs[0].g.name,week:gNext?undefined:gs[0].r.week},t:"生育調査入力",s:"今週 "+gs.map(x=>`${esc(x.g.name)}${x.r?"✓":""}`).join("・")+(gNext?"　未入力あり":"　入力済み"),done:!gNext});
+  const w=find("weather",d);
+  items.push({v:"weather",o:{date:d},t:"外気象",s:w?`入力済み (${esc(w.user)})`:"未入力",done:!!w});
+  const em=monday(addDays(d,-7)), eg=S.envHouses.map(h=>({h,r:find("env",em+"_"+h)})), eNext=eg.find(x=>!x.r);
+  items.push({v:"env",o:{date:em,house:eNext?eNext.h:eg[0].h},t:"環境確認",s:`先週 (${isoWeek(em)}週) `+eg.map(x=>`${esc(x.h)}${x.r?"✓":""}`).join("・")+(eNext?"　未入力あり":"　入力済み"),done:!eNext});
+  const mr=find("machine",d), mAll=machineItems(), mDone=mAll.filter(x=>mr&&getPath(mr.data,"chk."+x.h+"."+x.c)).length;
+  items.push({v:"machine",o:{date:d},t:"機械チェック",s:S.houses.filter(h=>h.checks.length).map(h=>`${esc(h.name)}${h.checks.every(c=>mr&&getPath(mr.data,"chk."+h.name+"."+c))?"✓":""}`).join("・")+(mDone===mAll.length?"　すべてチェック済み":`　あと${mAll.length-mDone}項目`),done:mDone===mAll.length});
+  const lastF=ty=>recs("fert").filter(r=>fType(r.data)===ty).sort((a,b)=>b.date.localeCompare(a.date)||String(b.savedAt).localeCompare(String(a.savedAt)))[0];
+  const fd=R.find(r=>r.kind==="draft"&&(r.dkey.startsWith("fert|")||r.dkey.startsWith("recipe|")));
+  items.push({v:"fert",o:fd?(fd.dkey.startsWith("fert|")?{lid:fd.dkey.slice(6)}:{rid:fd.dkey.slice(8)}):{mode:LS.get("fMode","ab")},t:"肥料の作成",s:["ab","acid"].map(ty=>{const l=lastF(ty);return `${FTYPE[ty].t} 前回 ${l?md(l.date)+" "+esc(l.data.name||""):"なし"}`}).join("<br>"),free:true});
+  const pre={fert:!!fd,machine:hasDraft("machine",k=>k===d),kansui:hasDraft("kansui",k=>k===d),ec:hasDraft("ec",k=>k.startsWith(d+"_")),growth:hasDraft("growth",()=>true),weather:hasDraft("weather",k=>k===d),env:hasDraft("env",k=>k.startsWith(em+"_"))};
+  $("#todo").innerHTML=items.map((x,i)=>`<button data-i="${i}" class="${pre[x.v]?"pre":x.free?"free":x.done?"done":"need"}">${pre[x.v]?'<span class="band">仮登録中</span>':x.done||x.free?"":'<span class="band">未入力</span>'}<b>${x.t}</b><span class="st">${x.done&&!x.free?"✓ ":""}${x.s}</span></button>`).join("");
+  {const le=LS.get("lastExport",0);if(!le||Date.now()-le>7*864e5)$("#todo").insertAdjacentHTML("beforeend",`<button class="pre" id="todoExport"><span class="band">書き出しのお願い</span><b>記録の書き出し</b><span class="st">${le?"前回 "+new Date(le).toLocaleDateString("ja-JP")+"（1週間以上前）":"まだ一度も書き出していません"}。OneDrive に保存してください</span></button>`)}
+  if($("#todoExport"))$("#todoExport").onclick=e=>{e.stopPropagation();exportBackup()};
+  $("#todo").onclick=e=>{const b=e.target.closest("[data-i]");if(b){const x=items[+b.dataset.i];show(x.v,x.o)}};
+  // 最新の数字（潅水量・廃液率・LAI）
+  const ks=recs("kansui").filter(r=>r.date<=d).sort((a,b)=>b.date.localeCompare(a.date)), lk=ks[0], pk=ks[1];
+  const arrow=(v,p,dg,u)=>{if(v==null||p==null)return "";const x=v-p;if(Math.abs(x)<Math.pow(10,-dg)/2)return `<span class="dlt">前回と同じ</span>`;return `<span class="dlt">前回より ${x>0?"▲":"▼"}${f(Math.abs(x),dg)}${u}</span>`};
+  let html="";
+  if(lk){
+    const c=kansuiCalc(lk.data,lk.date), pc=pk?kansuiCalc(pk.data,pk.date):null;
+    html+=`<section class="hpanel"><h3>💧 潅水量 <span class="meta">${md(lk.date)}</span></h3>
+      <div class="big">${f(c.total,0)}<small> L</small></div>${arrow(c.total,pc&&pc.total,0," L")}
+      <table class="mini"><thead><tr><th class="l">系統</th><th>実測</th><th>実測÷計算</th></tr></thead><tbody>${c.sys.map((x,i)=>x.act==null?"":`<tr><td class="l">${esc(S.systems[i].name)}</td><td>${f(x.act,0)} L</td><td class="${x.ratio!=null&&(x.ratio<0.9||x.ratio>1.1)?"ng":""}">${pct(x.ratio)}</td></tr>`).join("")}</tbody></table></section>`;
+    const ms=[];c.sys.forEach((x,i)=>x.meters.forEach((m,j)=>{if(m.rate!=null){const pm=pc&&pc.sys[i]&&pc.sys[i].meters[j];ms.push({l:S.systems[i].name+(S.systems[i].meters.length>1?" "+(m.unit==="m3"||S.systems[i].meters[j].unit==="m3"?"音波":"回転"):""),r:m.rate,p:pm?pm.rate:null})}}));
+    html+=`<section class="hpanel"><h3>🚰 廃液率 <span class="meta">${md(lk.date)}</span></h3>${ms.length?`<div class="rates">${ms.map(m=>`<div class="rate"><span class="rl">${esc(m.l)}</span><span class="bar2"><i style="width:${Math.max(2,Math.min(100,m.r*100))}%"></i></span><b class="${m.r>1?"ng":""}">${pct(m.r)}</b>${m.p!=null?`<span class="dlt">${m.r-m.p>0?"▲":"▼"}${f(Math.abs(m.r-m.p)*100,1)}pt</span>`:""}</div>`).join("")}</div>${ms.some(m=>m.r>1)?`<p class="meta ng">100% をこえている系統は、廃液メーターの値を確かめてください。</p>`:""}`:`<p class="meta">廃液メーターの値がありません</p>`}</section>`;
+  }else html+=`<section class="hpanel"><h3>💧 潅水量</h3><p class="meta">まだ記録がありません</p></section>`;
+  const lai=S.growth.houses.map(g=>{const sr=growthSeries(g.name);return {g,l:sr[sr.length-1],p:sr[sr.length-2]}}).filter(x=>x.l);
+  html+=`<section class="hpanel"><h3>🌿 LAI <span class="meta">生育調査より${lai.length?"・"+md(lai[0].l.r.date):""}</span></h3>${lai.length?`<div class="lais">${lai.map(x=>`<div><b>${esc(x.g.name)}</b> <span class="meta">${x.l.r.week}週目</span><div class="big">${f(x.l.lai,2)}</div>${arrow(x.l.lai,x.p&&x.p.lai,2,"")}</div>`).join("")}</div>`:`<p class="meta">まだ記録がありません</p>`}</section>`;
+  $("#latest").innerHTML=html;
+  $("#routine").innerHTML=`<table class="routine"><thead><tr><th></th><th></th>${"月火水木金土日".split("").map(w=>`<th>${w}</th>`).join("")}</tr></thead><tbody>${ROUTINE.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td>${[...r[2]].map((c,i)=>`<td style="${(i+1)%7===dow(d)?"background:var(--hl);font-weight:800":""}">${c==="1"?"◯":""}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+}
+$("#who").onchange=e=>LS.set("user",e.target.value);
+$("#homeDate").onchange=renderHome;
+
+// ================= 入力画面の共通部品 =================
+const getPath=(o,p)=>p.split(".").reduce((a,k)=>a==null?undefined:a[k],o);
+function setPath(o,p,v){const ks=p.split(".");let x=o;ks.slice(0,-1).forEach((k,i)=>{if(x[k]==null||typeof x[k]!=="object")x[k]=/^\d+$/.test(ks[i+1])?[]:{};x=x[k]});x[ks[ks.length-1]]=v}
+const inp=(p,v,attrs="")=>`<input data-p="${p}" type="text" inputmode="decimal" value="${esc(v??"")}" ${attrs}>`;
+function collect(host){const d={};host.querySelectorAll("[data-p]").forEach(el=>setPath(d,el.dataset.p,el.type==="checkbox"?el.checked:el.value.trim()));return d}
+function headerBlock(title,date,user,extra){
+  return `<h2>${title}</h2><div id="draftNote"></div><div id="inErr"></div>
+  <fieldset><legend>基本</legend><div class="row"><label>日付<input type="date" id="inDate" value="${date}"></label><label>入力者<select id="inUser">${userOpts(user)}</select></label>${extra||""}</div></fieldset>`;
+}
+const saveBar=rec=>`<div class="bar" style="margin-top:20px"><button class="preBtn" id="btnPre">仮登録</button><span class="meta">入力チェックなしで、途中の値を共有フォルダに残します（ほかの人も続きを入力できます）</span></div>
+<div class="bar saveBar"><button class="primary" id="btnSave">保存する</button><button id="btnBack">ホームへ戻る</button><span style="flex:1"></span>${rec?`<button class="danger" id="btnDel">この記録を削除</button>`:""}</div><p class="meta">${rec?`最終保存 ${new Date(rec.savedAt).toLocaleString("ja-JP")}・${esc(rec.user||"?")}・${esc(rec.host||"")}（保存 ${rec.versions||1} 回目）`:"まだ保存されていません"}</p>`;
+function draftSetup(host){
+  const dk="draft."+cur.kind+"."+cur.key, dr=LS.get(dk,null);
+  cur.draftKey=dk;
+  const sd=sharedDraft(cur.kind,cur.key);
+  cur.shared=sd;
+  if(sd){
+    fillAll(host,sd.data.v||{});
+    if(sd.data.date)$("#inDate").value=sd.data.date;
+    if(sd.data.user){$("#inUser").innerHTML=userOpts(sd.data.user)}
+    $("#draftNote").innerHTML=`<div class="draftNote"><span class="pre">仮登録</span> 仮登録の値を開いています（${esc(sd.user||"名前なし")}・${new Date(sd.savedAt).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})}）。全部入れて「保存する」を押すと記録になります。 <button class="small" id="sdDrop">仮登録を取り消す</button></div>`;
+    $("#sdDrop").onclick=async()=>{if(!(await dialog("<p>仮登録した値を取り消して、保存済みの値（なければ空欄）に戻しますか？</p>",[{label:"取り消す",value:true,cls:"danger"},{label:"やめる",value:false}])))return;await dropShared(cur.kind,cur.key);LS.del(dk);cur.initial=null;cur.reopen()};
+  }else if(dr&&dr.base===(cur.rec?cur.rec.savedAt:null)){
+    $("#draftNote").innerHTML=`<div class="draftNote">保存していない入力があります (${new Date(dr.at).toLocaleString("ja-JP")})。 <button class="small" id="dUse">続きから入力</button> <button class="small" id="dDrop">捨てる</button></div>`;
+    $("#dUse").onclick=()=>{fillAll(host,dr.v);$("#draftNote").innerHTML="";cur.recalc()};
+    $("#dDrop").onclick=()=>{LS.del(dk);$("#draftNote").innerHTML=""};
+  }
+  cur.initial=JSON.stringify(collect(host));
+  host.addEventListener("input",()=>{cur&&cur.recalc();if(cur&&isDirty())LS.set(cur.draftKey,{at:Date.now(),base:cur.rec?cur.rec.savedAt:null,v:collect(host)})});
+  host.addEventListener("change",()=>{cur&&cur.recalc()});
+  $("#btnBack").onclick=()=>show("home");
+  $("#btnSave").onclick=()=>doSave(false);
+  $("#btnPre").onclick=async()=>{
+    const date=$("#inDate").value;
+    if(date>today())return toast("未来の日付には仮登録できません");
+    try{
+      await api("/api/records",{kind:"draft",dkey:cur.kind+"|"+cur.key,date:date||today(),user:$("#inUser").value,data:{date,user:$("#inUser").value,v:collect(host)},force:true});
+      LS.del(cur.draftKey);R=await api("/api/records");restMemo.clear();
+      cur.initial=JSON.stringify(collect(host));
+      toast("仮登録しました。ほかの画面に移っても残ります。全部そろったら「保存する」で記録になります");
+      cur.reopen();
+    }catch(e){toast("仮登録できませんでした: "+e.message)}
+  };
+  if($("#btnDel"))$("#btnDel").onclick=async()=>{if(await dialog("<p>この記録を削除しますか？<br><span class='meta'>削除しても、元の内容はファイルとして残ります。</span></p>",[{label:"削除する",value:true,cls:"danger"},{label:"やめる",value:false}]))doSave(true)};
+  $("#inDate").onchange=()=>cur.onDate&&cur.onDate($("#inDate").value);
+}
+function fillAll(host,d){host.querySelectorAll("[data-p]").forEach(el=>{const v=getPath(d,el.dataset.p);if(v===undefined)return;if(el.type==="checkbox")el.checked=!!v;else el.value=v})}
+const isDirty=()=>cur&&cur.host&&!cur.host.hidden&&JSON.stringify(collect(cur.host))!==cur.initial;
+function markBad(list){cur.host.querySelectorAll(".bad").forEach(e=>e.classList.remove("bad"));list.forEach(x=>x.el&&x.el.classList.add("bad"))}
+function rangeCheck(el,label,r){const v=num(el.value);if(el.value.trim()==="")return null;if(v==null)return{el,msg:`${label} は数字で入れてください`,hard:true};if(r&&(v<r[0]||v>r[1]))return{el,msg:`${label} が ${v} になっています（ふつうは ${r[0]}〜${r[1]}）`};return null}
+async function doSave(del){
+  const host=cur.host, d=(cur.augment||(x=>x))(collect(host)), date=$("#inDate").value, user=$("#inUser").value;
+  if(!del){
+    const errs=[];
+    if(!date)errs.push({el:$("#inDate"),msg:"日付を入れてください",hard:true});
+    if(!user)errs.push({el:$("#inUser"),msg:"入力者を選んでください",hard:true});
+    errs.push(...cur.check(d));
+    markBad(errs);
+    const hard=errs.filter(e=>e.hard);
+    $("#inErr").innerHTML=errs.length?`<div class="errs"><ul>${errs.map(e=>`<li>${esc(e.msg)}</li>`).join("")}</ul></div>`:"";
+    if(hard.length){scrollTo(0,0);return}
+    if(errs.length&&!(await dialog(`<p><b>ふつうと違う値があります。このまま保存しますか？</b></p><ul>${errs.map(e=>`<li>${esc(e.msg)}</li>`).join("")}</ul>`,[{label:"このまま保存",value:true,cls:"primary"},{label:"直す",value:false}])))return;
+  }
+  LS.set("user",user||LS.get("user",""));
+  const body=Object.assign({kind:cur.kind,date:date||cur.rec.date,user,data:del?cur.rec.data:d,deleted:!!del,baseSavedAt:cur.rec?cur.rec.savedAt:null},cur.extra());
+  try{
+    let r=await api("/api/records",body);
+    if(r.conflict){
+      const l=r.latest;
+      const ok=await dialog(`<p><b>この記録は、画面を開いた後に他の人が保存しています。</b></p><p class="meta">${esc(l.user||"?")} さん・${new Date(l.savedAt).toLocaleString("ja-JP")}（${esc(l.host||"")}）</p><p>自分の内容で上書きしますか？<br><span class="meta">上書きしても相手の内容はファイルとして残ります。</span></p>`,[{label:"上書きする",value:true,cls:"primary"},{label:"やめて相手の内容を見る",value:false}]);
+      if(!ok){LS.del(cur.draftKey);await refresh();cur.reopen();return}
+      r=await api("/api/records",Object.assign(body,{force:true}));
+    }
+    LS.del(cur.draftKey);
+    if(sharedDraft(cur.kind,cur.key))await dropShared(cur.kind,cur.key,true);
+    R=await api("/api/records");restMemo.clear();
+    toast(del?"削除しました":"保存しました");
+    cur.initial=JSON.stringify(collect(host));
+    cur.after?cur.after(r):cur.reopen();
+  }catch(e){
+    $("#inErr").innerHTML=`<div class="errs"><b>保存できませんでした。</b> ${esc(e.message)}<br>入力した内容はこの端末に下書きとして残っています。</div>`;scrollTo(0,0);
+  }
+}
+
+// ================= 潅水量 =================
+function openKansui(date){
+  restMemo.clear();
+  const host=$("#v-kansui"), rec=find("kansui",date), prev=prevKansui(date);
+  const d=rec?rec.data:{times:""};
+  const g=x=>getPath(d,x);
+  host.innerHTML=headerBlock("潅水量・廃液量（1日1回）",date,rec?rec.user:LS.get("user",""))+
+  `<div class="sticky" id="kSum"></div>
+  <fieldset><legend>潅水（アクアビート）</legend><div class="row">
+    <label>株あたり (ml/回)<span style="font-size:20px;font-weight:800;color:var(--ink);padding:10px 0">${mlFor(date)==null?"未設定":mlFor(date)+" ml"} <span class="meta" style="font-weight:400">（設定タブで変更）</span></span></label>
+    <label>回数${inp("times",g("times"))}</label>
+  </div><p class="meta">MJ/10a の計算には「外気象」で入れた積算日射量を使います。</p>
+  <div class="scroll" style="margin-top:10px"><table class="in"><thead><tr><th>系統</th><th>実測 (L)</th><th>計算 (L)</th><th>実測÷計算</th><th>株あたり (ml)</th><th>MJ/10a</th><th class="l">廃液メーター → 廃液量・廃液率</th></tr></thead><tbody>
+  ${S.systems.map((s,i)=>`<tr><td><b>${esc(s.name)}</b><br><span class="meta">${f(s.bed/s.pitch,0)}株</span></td><td>${inp(`sys.${i}.act`,g(`sys.${i}.act`))}</td><td class="c" id="kc${i}"></td><td class="c" id="kq${i}"></td><td class="c" id="kp${i}"></td><td class="c" id="km${i}"></td>
+   <td class="l">${(s.meters||[]).map((m,j)=>`<div style="display:flex;gap:8px;align-items:center;margin:2px 0"><span class="meta" style="min-width:7.5em">${esc(m.label)}</span>${inp(`sys.${i}.m.${j}`,g(`sys.${i}.m.${j}`),'style="width:7em"')}<span class="c" id="kd${i}_${j}"></span></div>`).join("")||'<span class="meta">—</span>'}</td></tr>`).join("")}
+  </tbody></table></div></fieldset>
+  <fieldset><legend>液肥（A液・B液・酸）</legend><div class="scroll"><table class="in"><thead><tr><th></th><th>使用量</th><th>補充した量</th><th>残量（自動）</th><th>残量を測って直す</th></tr></thead><tbody>
+  ${[["A","A液"],["B","B液"],["acid","酸"]].map(([t,l])=>`<tr><td><b>${l}</b></td><td>${inp("use."+t,g("use."+t))}</td><td>${inp("add."+t,g("add."+t))}</td><td class="c" id="kr_${t}"></td><td>${inp("rest."+t,g("rest."+t),'placeholder="空欄でOK"')}</td></tr>`).join("")}
+  </tbody></table></div><p class="meta">残量 = 前日の残量 − 使用量 + 補充した量。タンクを測ったときだけ「残量を測って直す」に入れてください。</p></fieldset>
+  <fieldset><legend>メモ</legend><textarea data-p="memo">${esc(g("memo"))}</textarea></fieldset>`+saveBar(rec);
+  cur={kind:"kansui",key:date,rec,host,extra:()=>({}),reopen:()=>openKansui($("#inDate").value),onDate:v=>{if(!isDirty()||confirm("日付を変えると、その日の記録を開きます。入力中の内容は下書きに残ります。"))openKansui(v);else $("#inDate").value=date}};
+  cur.recalc=()=>{
+    const d=collect(host), c=kansuiCalc(d,date);
+    c.sys.forEach((x,i)=>{$("#kc"+i).innerHTML=f(x.calc,0);$("#kq"+i).innerHTML=x.ratio==null?"—":`<b style="color:${Math.abs(x.ratio-1)>0.1?"var(--warn)":"var(--okc)"}">${pct(x.ratio)}</b>`;$("#kp"+i).innerHTML=`<b>${f(x.perPlant,0)}</b>`;$("#km"+i).innerHTML=f(x.perMJ,2);
+      x.meters.forEach((m,j)=>{const u=S.systems[i].meters[j].unit;$(`#kd${i}_${j}`).innerHTML=m.amt==null?(c.prev?"":'<span class="meta">前日の記録なし</span>'):`${f(m.amt,u==="m3"?3:0)}${u==="m3"?"㎥":"L"} → <b>${pct(m.rate)}</b>`})});
+    for(const t of ["A","B","acid"])$("#kr_"+t).innerHTML=`<b>${f(c.tank[t])}</b>`;
+    $("#kSum").innerHTML=`<span>総実測 <b>${f(c.total,0)}</b> L</span><span>日射 <b>${f(c.solar)}</b> MJ</span>${c.sys.flatMap((x,i)=>x.meters.map((m,j)=>m.rate!=null?`<span>${esc(S.systems[i].name)}${S.systems[i].meters.length>1?(j?"回転":"音波"):""} 廃液率 <b>${pct(m.rate)}</b></span>`:"")).join("")}<span class="meta" style="color:#fff;opacity:.8">${c.prev?"前回 "+md(c.prev.date):"前日の記録なし"}</span>`;
+  };
+  cur.check=d=>{const e=[];host.querySelectorAll("input[inputmode=decimal]").forEach(el=>{const p=el.dataset.p;const r=null;const x=rangeCheck(el,el.closest("label")?.firstChild?.textContent?.trim()||el.closest("tr")?.querySelector("b")?.textContent||p,r);if(x)e.push(x)});return e};
+  draftSetup(host);cur.recalc();
+}
+
+// ================= EC・pH =================
+// 号棟ごとの入力する曜日 (days: 日〜土の7つ。古い設定の daily からも読める)
+const WD="日月火水木金土";
+const hDays=h=>Array.isArray(h.days)&&h.days.length===7?h.days.map(Boolean):(h.daily?[1,1,1,1,1,1,1]:[1,0,0,0,0,0,0]).map(Boolean);
+const mDays=h=>Array.isArray(h.mediumDays)&&h.mediumDays.length===7?h.mediumDays.map(Boolean):[true,false,false,false,false,false,false];
+const dueHouse=(h,date)=>hDays(h)[dow(date)];
+const dueMedium=(h,date)=>!!h.medium&&mDays(h)[dow(date)];
+const daysText=a=>a.every(Boolean)?"毎日":a.some(Boolean)?a.map((v,i)=>v?WD[i]:"").join("")+"曜":"なし";
+let ecShowAll=false, ecMedOn=""; // ecMedOn: 培地内の曜日以外に培地内を出した「日付_号棟」
+function prevEC(house,date){return recs("ec").filter(r=>r.house===house&&r.date<date).sort((a,b)=>b.date.localeCompare(a.date))[0]||null}
+function ecCols(h,date,data){
+  const c=[];
+  const showMed=h.medium&&(!date||ecShowAll||dueMedium(h,date)||ecMedOn===date+"_"+h.name||(data&&data.med&&(data.med.ec!==""&&data.med.ec!=null||data.med.ph!==""&&data.med.ph!=null)));
+  for(const s of h.sides){c.push({p:"sup"+s,l:`給液${s?" "+s:""}`});c.push({p:"drn"+s,l:`廃液${s?" "+s:""}`});if(showMed&&s===h.sides[0])c.push({p:"med",l:"培地内"})}
+  return c;
+}
+function openEC(date,house){
+  // その日に入力する号棟だけを出す (「ほかの号棟も表示」で全部)
+  const vis=S.houses.filter(x=>ecShowAll||dueHouse(x,date)||find("ec",date+"_"+x.name)||x.name===house);
+  if(!vis.length)vis.push(...S.houses.filter(x=>dueHouse(x,date)));
+  const list=vis.length?vis:S.houses;
+  if(!house||!list.some(x=>x.name===house))house=(list.find(x=>!find("ec",date+"_"+x.name))||list[0]).name;
+  const h=S.houses.find(x=>x.name===house)||S.houses[0];house=h.name;
+  const host=$("#v-ec"), rec=find("ec",date+"_"+house), prev=prevEC(house,date);
+  const d=rec?rec.data:{chk:prev?prev.data.chk:{}}, es=ecSetFor(house,date);
+  const g=x=>getPath(d,x);
+  const due=S.houses.filter(x=>dueHouse(x,date));
+  const tabs=`<div class="tabs" id="ecTabs">${list.map(x=>`<button data-h="${esc(x.name)}" aria-pressed="${x.name===house}">${esc(x.name)}${find("ec",date+"_"+x.name)?' <span class="dot">✓</span>':""}</button>`).join("")}</div>
+  <label class="chk" style="border:0;background:none"><input type="checkbox" id="ecAll" ${ecShowAll?"checked":""}> ほかの号棟も表示</label>
+  <p class="meta" style="flex-basis:100%;margin:0">${md(date)} に入力する号棟: <b>${due.map(x=>esc(x.name)).join("・")||"なし"}</b>（曜日は「設定」で変えられます）${dueHouse(h,date)?"":`　<span class="ng">※${esc(h.name)} は今日の入力日ではありません</span>`}</p>`;
+  host.innerHTML=headerBlock("EC・pH（号棟ごと）",date,rec?rec.user:LS.get("user",""))+`<div class="sub">${tabs}</div>`+
+  `
+  <p class="meta" style="margin:-6px 0 10px">センサーの校正: ${(()=>{const c=lastLog("calib");return c?`${md(c.date)}（${daysAgo(c.date)}日前・${esc(c.data.what||"")}）`:"記録なし"})()}（設定タブで記録）</p>
+  <div class="ecNow">現在の設定　<b>EC ${es&&es.ec!==""?esc(es.ec):"—"}</b>　<b>pH ${es&&es.ph!==""?esc(es.ph):"—"}</b><span class="meta">${es?`${md(es.from)}〜${es.house!=="全棟"?"・"+esc(es.house)+"のみ":""}`:"未設定"}（設定タブで変更）</span></div>
+  <fieldset><legend>${esc(house)}　測定</legend><div class="scroll"><table class="in"><thead><tr><th></th><th>EC</th><th>pH</th></tr></thead><tbody>
+  ${ecCols(h,date,d).map(c=>`<tr><td><b>${esc(c.l)}</b></td><td>${inp(c.p+".ec",g(c.p+".ec"))}</td><td>${inp(c.p+".ph",g(c.p+".ph"))}</td></tr>`).join("")}
+  </tbody></table></div><p class="meta">入力する日: ${daysText(hDays(h))}${h.medium?`・培地内: ${daysText(mDays(h))}`:""}。測れなかったところは空欄のままで大丈夫です。</p>${h.medium&&!ecCols(h,date,d).some(c=>c.p==="med")?`<button class="small" id="ecMed">＋ 培地内も入力する</button>`:""}</fieldset>
+  <fieldset><legend>メモ</legend><textarea data-p="memo">${esc(g("memo"))}</textarea></fieldset>`+saveBar(rec)+`<div id="ecTrend"></div>`;
+  cur={kind:"ec",key:date+"_"+house,rec,host,extra:()=>({house}),reopen:()=>openEC($("#inDate").value,house),
+    after:()=>{const i=S.houses.findIndex(x=>x.name===house);const next=S.houses.slice(i+1).find(x=>!find("ec",$("#inDate").value+"_"+x.name)&&dueHouse(x,$("#inDate").value));openEC($("#inDate").value,next?next.name:house);if(next)toast(`保存しました。続けて ${next.name} を入力できます`)},
+    onDate:v=>{if(!isDirty()||confirm("日付を変えると、その日の記録を開きます。入力中の内容は下書きに残ります。"))openEC(v,house);else $("#inDate").value=date}};
+  if($("#ecMed"))$("#ecMed").onclick=()=>{const v=collect(host);ecMedOn=date+"_"+house;openEC(date,house);fillAll(host,v)};
+  $("#ecAll").onchange=e=>{ecShowAll=e.target.checked;openEC($("#inDate").value,house)};
+  $("#ecTabs").onclick=e=>{const b=e.target.closest("[data-h]");if(!b)return;if(isDirty()&&!confirm("入力中の内容は下書きに残ります。号棟を切り替えますか？"))return;openEC($("#inDate").value,b.dataset.h)};
+  cur.recalc=()=>{};
+  cur.check=()=>{const e=[];host.querySelectorAll("input[inputmode=decimal]").forEach(el=>{const p=el.dataset.p, lab=(el.closest("tr")?.querySelector("b")?.textContent||el.closest("label")?.firstChild?.textContent||p).trim();const r=/ec$/i.test(p)||p==="setEC"?S.ranges.ec:/ph$/i.test(p)||p==="setPH"?S.ranges.ph:null;const x=rangeCheck(el,lab+(/\.ec$/.test(p)?" EC":/\.ph$/.test(p)?" pH":""),r);if(x)e.push(x)});return e};
+  draftSetup(host);
+  ecTrend(house,date,h);
+}
+function ecTrend(house,date,h){
+  const el=$("#ecTrend");if(!el)return;
+  const last=inPeriod(recs("ec").filter(r=>r.house===house),date).sort((a,b)=>b.date.localeCompare(a.date));
+  el.innerHTML=`<h3>${esc(house)} の記録（${md(addDays(date,-(periodDays()-1)))}〜${md(date)}・${periodLabel()}）</h3>${periodBar()}`+(last.length?`${ecCharts(h,last)}<div class="scroll">${ecTable(last,h)}</div>`:`<div class="empty">この期間の記録はありません</div>`);
+  bindRows(el);bindPeriod(el,()=>ecTrend(house,date,h));
+}
+// EC・pH の推移グラフ（号棟ごと。西・東で分け、給液・廃液・培地内を色分け、設定値は点線）
+function ecCharts(h,rows){
+  rows=rows.slice().sort((a,b)=>a.date.localeCompare(b.date));
+  if(rows.length<2)return "";
+  const medOK=h.medium&&rows.some(r=>num(getPath(r.data,"med.ec"))!=null||num(getPath(r.data,"med.ph"))!=null);
+  const out=[];
+  for(const [k,lab,unit,fit] of [["ec","EC","mS/cm",undefined],["ph","pH","",0.5]]){
+    h.sides.forEach((sd,i)=>{
+      const ser=[{name:"給液",c:"var(--c1)",v:r=>num(getPath(r.data,"sup"+sd+"."+k))},{name:"廃液",c:"var(--c2)",v:r=>num(getPath(r.data,"drn"+sd+"."+k))}];
+      if(medOK&&i===0)ser.push({name:"培地内",c:"var(--c3)",v:r=>num(getPath(r.data,"med."+k)),join:true,dots:true});
+      ser.push({name:"設定",c:"var(--mute)",dash:true,v:r=>{const e=ecSetFor(h.name,r.date);return e?num(e[k]):null}});
+      out.push(dateChart("ecc"+k+i,`${lab}${sd?"（"+sd+"）":""}`,unit,rows,ser,2,undefined,fit));
+    });
+  }
+  return `<div class="glegend"><span><i style="background:var(--c1)"></i>給液</span><span><i style="background:var(--c2)"></i>廃液</span>${medOK?`<span><i style="background:var(--c3)"></i>培地内</span>`:""}<span><i style="background:repeating-linear-gradient(90deg,var(--mute) 0 6px,transparent 6px 10px)"></i>設定</span><span class="meta">グラフに触れると、その日の値が出ます</span></div><div class="gcharts">${out.join("")}</div>`;
+}
+function ecTable(rows,h){
+  const cols=ecCols(h);
+  return `<table><thead><tr><th>日付</th><th class="l">入力者</th><th>設定EC</th><th>設定pH</th>${cols.map(c=>`<th>${esc(c.l)} EC</th><th>${esc(c.l)} pH</th>`).join("")}<th class="l">メモ</th></tr></thead><tbody class="click">${rows.map(r=>{const es=ecSetShown(r)||{},d=Object.assign({},r.data,{setEC:es.ec??"",setPH:es.ph??""}),v=p=>{const x=num(getPath(d,p));const rg=/ec$/i.test(p)?S.ranges.ec:S.ranges.ph;return `<td class="${x!=null&&(x<rg[0]||x>rg[1])?"bad":""}">${x==null?"":x}</td>`};
+    return `<tr data-kind="ec" data-key="${esc(r.key)}"><td>${md(r.date)}</td><td class="l">${esc(r.user)}</td>${v("setEC")}${v("setPH")}${cols.map(c=>v(c.p+".ec")+v(c.p+".ph")).join("")}<td class="memo">${esc(d.memo)}</td></tr>`}).join("")}</tbody></table>`;
+}
+
+// ================= 生育調査 =================
+function openGrowth(house,week){
+  house=house||LS.get("gHouse",S.growth.houses[0].name);
+  const gh=S.growth.houses.find(x=>x.name===house)||S.growth.houses[0];house=gh.name;LS.set("gHouse",house);
+  const list=recs("growth").filter(r=>r.house===house).sort((a,b)=>a.week-b.week);
+  if(!week)week=list.length?list[list.length-1].week+1:1;
+  const rec=list.find(r=>r.week===week)||null, n=Math.max(1,Math.min(12,num(S.growth.plants)||6));
+  const d=rec?rec.data:{}; const g=x=>getPath(d,x);
+  const tabs=`<div class="tabs" id="gTabs">${S.growth.houses.map(x=>`<button data-h="${esc(x.name)}" aria-pressed="${x.name===house}">${esc(x.name)}</button>`).join("")}</div>`;
+  const host=$("#v-growth");
+  host.innerHTML=headerBlock("生育調査（週1回・号棟ごと）",rec?rec.date:homeDate(),rec?rec.user:LS.get("user",""),
+    `<label>何週目<select id="gWeek">${Array.from({length:Math.max(week,list.length?list[list.length-1].week+1:1)+0},(_,i)=>i+1).map(w=>`<option value="${w}" ${w===week?"selected":""}>${w}週目${list.some(r=>r.week===w)?" ✓":""}</option>`).join("")}</select></label>`)+
+  `<div class="sub">${tabs}</div>
+  <fieldset><legend>${esc(house)}　${week}週目</legend><div class="scroll"><table class="in gr"><thead><tr><th>項目</th><th>単位</th>${Array.from({length:n},(_,j)=>`<th>${j+1}株目</th>`).join("")}<th>平均</th></tr></thead><tbody>
+  ${GITEMS.map((it,i)=>`<tr><td>${i+1}. ${esc(it.label)}${it.note?`<small>※${esc(it.note)}</small>`:""}</td><td class="c">${esc(it.unit)}</td>${Array.from({length:n},(_,j)=>`<td>${inp(`v.${it.k}.${j}`,g(`v.${it.k}.${j}`),'style="width:4.6em"')}</td>`).join("")}<td class="c avg" id="ga_${it.k}"></td></tr>`).join("")}
+  </tbody></table></div></fieldset>
+  <fieldset><legend>計算結果（Numbers「平均値」と同じ計算）</legend><div class="cards" id="gCalc"></div><p class="meta">栽植密度 ${esc(gh.density)}（設定で変更できます）。葉面積 = 葉身長² × ${esc(S.growth.leafCoef)}。</p></fieldset>
+  <fieldset><legend>メモ</legend><textarea data-p="memo">${esc(g("memo"))}</textarea></fieldset>`+saveBar(rec)+`<div id="gTrend"></div>`;
+  cur={kind:"growth",key:"w"+week+"_"+house,rec,host,extra:()=>({house,week}),reopen:()=>openGrowth(house,week),onDate:()=>{}};
+  $("#gTabs").onclick=e=>{const b=e.target.closest("[data-h]");if(!b)return;if(isDirty()&&!confirm("入力中の内容は下書きに残ります。号棟を切り替えますか？"))return;openGrowth(b.dataset.h)};
+  $("#gWeek").onchange=e=>{if(isDirty()&&!confirm("入力中の内容は下書きに残ります。週を切り替えますか？")){e.target.value=week;return}openGrowth(house,+e.target.value)};
+  cur.recalc=()=>{
+    const dd=collect(host);
+    for(const it of GITEMS)$("#ga_"+it.k).textContent=f(gAvg(dd,it.k),it.k==="axis"?3:2);
+    const s=growthSeries(house,{week,date:$("#inDate").value,data:dd,house});const o=s.find(x=>x.r.week===week);
+    const items=[["葉数（累計）",f(o.cum,1)+" 枚/株"],["葉数（現在）",f(o.nowL,1)+" 枚/株"],["葉数増加スピード",f(o.speed,3)+" 枚/日"],["葉面積増加スピード",f(o.aSpeed,1)+" ㎠/日"],["葉面積（累計）",f(o.area,0)+" ㎠"],["株あたり葉面積",f(o.perPlant,0)+" ㎠"],["LAI",f(o.lai,2)]];
+    $("#gCalc").innerHTML=items.map(x=>`<dl class="card"><dt>${x[0]}</dt><dd>${x[1]}</dd></dl>`).join("");
+  };
+  cur.check=()=>{const e=[];host.querySelectorAll("input[inputmode=decimal]").forEach(el=>{const x=rangeCheck(el,GITEMS.find(it=>el.dataset.p.split(".")[1]===it.k).label+"（"+(+el.dataset.p.split(".")[2]+1)+"株目）",null);if(x)e.push(x)});return e};
+  draftSetup(host);cur.recalc();
+  $("#gTrend").innerHTML=`<h3>推移グラフ（1号棟・4号棟）</h3>${growthCharts()}<h3>${esc(house)} の推移（表）</h3><div class="scroll">${growthMatrix(house)}</div>`;
+  $("#gTrend").querySelectorAll("th[data-w]").forEach(th=>th.onclick=()=>openGrowth(house,+th.dataset.w));
+}
+// 生育調査の折れ線グラフ (項目ごと・号棟を色分け。横軸 = 週)
+const GCHART=[...GITEMS.map(it=>({l:it.label,u:it.unit,v:o=>o.a[it.k],d:it.k==="axis"?3:2})),{l:"葉数（累計）",u:"枚/株",v:o=>o.cum,d:1},{l:"葉数（現在）",u:"枚/株",v:o=>o.nowL,d:1},{l:"葉数増加スピード",u:"枚/日",v:o=>o.speed,d:3},{l:"葉面積増加スピード",u:"㎠/日",v:o=>o.aSpeed,d:1},{l:"葉面積（累計）",u:"㎠",v:o=>o.area,d:0},{l:"株あたり葉面積",u:"㎠",v:o=>o.perPlant,d:0},{l:"LAI",u:"",v:o=>o.lai,d:2}];
+function niceMax(v){if(!(v>0))return 1;const p=Math.pow(10,Math.floor(Math.log10(v))),m=v/p;return (m<=1?1:m<=2?2:m<=2.5?2.5:m<=5?5:10)*p}
+function growthCharts(){
+  const hs=S.growth.houses.map((g,i)=>({name:g.name,c:`var(--c${i%2+1})`,s:growthSeries(g.name)})).filter(h=>h.s.length);
+  if(!hs.length)return "";
+  const weeks=[...new Set(hs.flatMap(h=>h.s.map(o=>o.r.week)))].sort((a,b)=>a-b), w0=weeks[0], w1=Math.max(weeks[weeks.length-1],w0+1);
+  const W=340,H=170,L=40,Rr=54,T=10,B=24, x=w=>L+(w-w0)/(w1-w0)*(W-L-Rr);
+  const charts=GCHART.map((it,ci)=>{
+    const vals=hs.flatMap(h=>h.s.map(o=>it.v(o)).filter(v=>v!=null&&Number.isFinite(v)));
+    if(!vals.length)return "";
+    const lo=Math.min(0,...vals), hi=niceMax(Math.max(...vals)*1.08), y=v=>T+(1-(v-lo)/(hi-lo||1))*(H-T-B);
+    const ticks=[lo,(lo+hi)/2,hi];
+    let g=ticks.map(t=>`<line class="grid" x1="${L}" x2="${W-Rr}" y1="${y(t)}" y2="${y(t)}"/><text class="ax" x="${L-5}" y="${y(t)+4}" text-anchor="end">${f(t,Math.abs(t%1)>1e-9?(Math.abs(t*10%1)>1e-9?2:1):0)}</text>`).join("");
+    const step=Math.max(1,Math.ceil(weeks.length/8));
+    g+=weeks.filter((w,i)=>i%step===0||i===weeks.length-1).map(w=>`<text class="ax" x="${x(w)}" y="${H-6}" text-anchor="middle">${w}週</text>`).join("");
+    const ends=[];
+    for(const h of hs){
+      const pts=h.s.filter(o=>it.v(o)!=null&&Number.isFinite(it.v(o))).map(o=>[x(o.r.week),y(it.v(o)),o]);
+      if(!pts.length)continue;
+      g+=`<polyline fill="none" stroke="${h.c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${pts.map(p=>p[0].toFixed(1)+","+p[1].toFixed(1)).join(" ")}"/>`;
+      g+=pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${h.c}" stroke="var(--panel)" stroke-width="2"/>`).join("");
+      const e=pts[pts.length-1];ends.push({y:e[1],x:e[0],t:h.name,c:h.c});
+    }
+    ends.sort((a,b)=>a.y-b.y);for(let i=1;i<ends.length;i++)if(ends[i].y-ends[i-1].y<13)ends[i].y=ends[i-1].y+13;
+    g+=ends.map(e=>`<text x="${e.x+8}" y="${e.y+4}" font-size="12" fill="var(--ink)">${esc(e.t)}</text>`).join("");
+    g+=`<line class="hair" x1="0" x2="0" y1="${T}" y2="${H-B}" stroke="var(--mute)" stroke-dasharray="3 3" visibility="hidden"/><rect x="${L}" y="0" width="${W-L-Rr}" height="${H}" fill="transparent" class="hit"/>`;
+    return `<div class="gchart" data-ci="${ci}"><h4>${esc(it.l)} <span>${esc(it.u)}</span></h4><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(it.l)}の推移">${g}</svg><div class="tip" hidden></div></div>`;
+  }).join("");
+  setTimeout(()=>bindCharts(hs,weeks,{W,L,Rr,x}),0);
+  return `<div class="glegend">${hs.map(h=>`<span><i style="background:${h.c}"></i>${esc(h.name)}</span>`).join("")}<span class="meta">点にさわると値が出ます</span></div><div class="gcharts">${charts}</div>`;
+}
+function bindCharts(hs,weeks,{W,L,Rr,x}){
+  document.querySelectorAll(".gchart").forEach(box=>{
+    const it=GCHART[+box.dataset.ci], svg=box.querySelector("svg"), hit=box.querySelector(".hit"), hair=box.querySelector(".hair"), tip=box.querySelector(".tip");
+    if(!hit||box.dataset.b)return;box.dataset.b=1;
+    const move=ev=>{
+      const r=svg.getBoundingClientRect(), sx=(ev.clientX-r.left)/r.width*W;
+      let wk=weeks[0];for(const w of weeks)if(Math.abs(x(w)-sx)<Math.abs(x(wk)-sx))wk=w;
+      hair.setAttribute("x1",x(wk));hair.setAttribute("x2",x(wk));hair.setAttribute("visibility","visible");
+      const rows=hs.map(h=>{const o=h.s.find(o=>o.r.week===wk);const v=o?it.v(o):null;return `<span style="display:inline-block;width:10px;height:3px;background:${h.c};vertical-align:middle;margin-right:5px"></span>${esc(h.name)} <b>${f(v,it.d)}</b>`});
+      tip.innerHTML=`${wk}週目<br>${rows.join("<br>")}`;tip.hidden=false;
+      const br=box.getBoundingClientRect();tip.style.left=Math.min(Math.max(ev.clientX-br.left,70),br.width-70)+"px";tip.style.top=(r.top-br.top+30)+"px";
+    };
+    hit.addEventListener("pointermove",move);hit.addEventListener("pointerdown",move);
+    hit.addEventListener("pointerleave",()=>{tip.hidden=true;hair.setAttribute("visibility","hidden")});
+  });
+}
+// 日付が横軸の折れ線グラフ (外気象)。series: [{name,c,v:rec=>値}]
+let chartSeq=0;
+function dateChart(id,title,unit,rows,series,d,fmt,fit){
+  id=id+"_"+(++chartSeq); // 画面が切り替わっても id が重ならないように
+  const F=fmt||(v=>f(v,d));
+  const W=340,H=170,L=40,Rr=40,T=10,B=24;
+  const ds=rows.map(r=>r.date), t0=new Date(ds[0]).getTime(), t1=Math.max(new Date(ds[ds.length-1]).getTime(),t0+864e5);
+  const x=dt=>L+(new Date(dt).getTime()-t0)/(t1-t0)*(W-L-Rr);
+  const vals=rows.flatMap(r=>series.map(s=>s.v(r))).filter(v=>v!=null&&Number.isFinite(v));
+  if(!vals.length)return "";
+  const mn=Math.min(...vals), mx=Math.max(...vals);
+  let lo=mn<0?-niceMax(-mn*1.08):0, hi=niceMax(mx*1.08);
+  if(fmt){lo=Math.floor(mn-0.5);hi=Math.ceil(mx+0.5)}
+  if(fit){const p=Math.max((mx-mn)*0.1,fit);lo=Math.floor((mn-p)/fit)*fit;hi=Math.ceil((mx+p)/fit)*fit}
+  const y=v=>T+(1-(v-lo)/(hi-lo||1))*(H-T-B);
+  const ticks=[lo,(lo+hi)/2,hi];
+  let g=ticks.map(t=>`<line class="grid" x1="${L}" x2="${W-Rr}" y1="${y(t)}" y2="${y(t)}"/><text class="ax" x="${L-5}" y="${y(t)+4}" text-anchor="end">${fmt?fmt(t,true):f(t,Math.abs(t%1)>1e-9?1:0)}</text>`).join("");
+  // 目盛りは日付の間隔で等分（記録の多い時期に字が重ならないように）
+  const nT=Math.min(6,ds.length), tks=[...new Set(Array.from({length:nT},(_,i)=>iso(new Date(t0+(t1-t0)*i/Math.max(1,nT-1)))))];
+  g+=tks.map(dd=>`<text class="ax" x="${x(dd)}" y="${H-6}" text-anchor="middle">${+dd.slice(5,7)}/${+dd.slice(8)}</text>`).join("");
+  const ends=[];
+  for(const s of series){
+    const pts=rows.map(r=>[r,s.v(r)]).filter(p=>p[1]!=null&&Number.isFinite(p[1])).map(([r,v])=>[x(r.date),y(v)]);
+    if(!pts.length)continue;
+    // 抜けている日があれば線を切る
+    let path="",prev=null;
+    rows.forEach(r=>{const v=s.v(r);if(v==null||!Number.isFinite(v)){if(!s.join)prev=null;return}path+=(prev?"L":"M")+x(r.date).toFixed(1)+","+y(v).toFixed(1);prev=1});
+    g+=`<path d="${path}" fill="none" stroke="${s.c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"${s.dash?' stroke-dasharray="6 4"':""}/>`;
+    if(!s.dash&&(pts.length<=40||s.dots))g+=pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="${s.c}" stroke="var(--panel)" stroke-width="1.5"/>`).join("");
+    if(series.length>1){const e=pts[pts.length-1];ends.push({x:e[0],y:e[1],t:s.name})}
+  }
+  ends.sort((a,b)=>a.y-b.y);for(let i=1;i<ends.length;i++)if(ends[i].y-ends[i-1].y<13)ends[i].y=ends[i-1].y+13;
+  g+=ends.map(e=>`<text x="${e.x+6}" y="${e.y+4}" font-size="12" fill="var(--ink)">${esc(e.t)}</text>`).join("");
+  g+=`<line class="hair" x1="0" x2="0" y1="${T}" y2="${H-B}" stroke="var(--mute)" stroke-dasharray="3 3" visibility="hidden"/><rect x="${L}" y="0" width="${W-L-Rr}" height="${H}" fill="transparent" class="hit"/>`;
+  setTimeout(()=>{const box=document.getElementById(id);if(!box||box.dataset.b)return;box.dataset.b=1;
+    const svg=box.querySelector("svg"),hit=box.querySelector(".hit"),hair=box.querySelector(".hair"),tip=box.querySelector(".tip");
+    const move=ev=>{const r=svg.getBoundingClientRect(),sx=(ev.clientX-r.left)/r.width*W;let best=rows[0];for(const rr of rows)if(Math.abs(x(rr.date)-sx)<Math.abs(x(best.date)-sx))best=rr;
+      hair.setAttribute("x1",x(best.date));hair.setAttribute("x2",x(best.date));hair.setAttribute("visibility","visible");
+      tip.innerHTML=`${id.startsWith("ev")?isoWeek(best.date)+"週 ":""}${md(best.date)}<br>`+series.map(s=>`<span style="display:inline-block;width:10px;height:3px;background:${s.c};vertical-align:middle;margin-right:5px"></span>${esc(s.name)} <b>${s.v(best)==null?"—":F(s.v(best))}</b>`).join("<br>");tip.hidden=false;
+      const br=box.getBoundingClientRect();tip.style.left=Math.min(Math.max(ev.clientX-br.left,70),br.width-70)+"px";tip.style.top=(r.top-br.top+30)+"px"};
+    hit.addEventListener("pointermove",move);hit.addEventListener("pointerdown",move);hit.addEventListener("pointerleave",()=>{tip.hidden=true;hair.setAttribute("visibility","hidden")})},0);
+  return `<div class="gchart" id="${id}"><h4>${esc(title)} <span>${esc(unit)}</span></h4><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}の推移">${g}</svg><div class="tip" hidden></div></div>`;
+}
+const hm=t=>{if(!t||!/^\d{1,2}:\d{2}/.test(t))return null;const[h,m]=t.split(":").map(Number);return h*60+m};
+function weatherCharts(rows){
+  rows=rows.slice().sort((a,b)=>a.date.localeCompare(b.date));
+  if(rows.length<2)return "";
+  const n=k=>r=>num(r.data[k]);
+  return `<div class="gcharts">${[
+    dateChart("wc1","外気温","℃",rows,[{name:"最高",c:"var(--c2)",v:n("tmax")},{name:"平均",c:"var(--c3)",v:n("tavg")},{name:"最低",c:"var(--c1)",v:n("tmin")}],1),
+    dateChart("wc2","積算日射量","MJ/㎡",rows,[{name:"積算日射量",c:"var(--c1)",v:n("solar")}],1),
+    dateChart("wc3","日長","時間",rows,[{name:"日長",c:"var(--c1)",v:r=>{const a=hm(r.data.sunrise),b=hm(r.data.sunset);return a!=null&&b!=null&&b>a?(b-a)/60:null}}],2,(v,ax)=>ax?`${f(v,1)}h`:`${Math.floor(v)}時間${String(Math.round(v%1*60)).padStart(2,"0")}分`),
+    dateChart("wc4","日の出・日の入り","時",rows,[{name:"日の入り",c:"var(--c2)",v:r=>{const b=hm(r.data.sunset);return b==null?null:b/60}},{name:"日の出",c:"var(--c1)",v:r=>{const a=hm(r.data.sunrise);return a==null?null:a/60}}],2,v=>`${Math.floor(v)}:${String(Math.round(v%1*60)).padStart(2,"0")}`)
+  ].join("")}</div><p class="meta" style="margin-top:-8px">グラフに触れると、その日の値が出ます。</p>`;
+}
+function growthMatrix(house){
+  const s=growthSeries(house);if(!s.length)return `<div class="empty">まだ記録がありません</div>`;
+  const rows=[...GITEMS.map(it=>[it.label,it.unit,o=>f(o.a[it.k],it.k==="axis"?3:2)]),["葉数（累計）","枚/株",o=>f(o.cum,2)],["葉数（現在）","枚/株",o=>f(o.nowL,2)],["葉数増加スピード","枚/日",o=>f(o.speed,3)],["葉面積増加スピード","㎠/日",o=>f(o.aSpeed,1)],["葉面積（累計）","㎠",o=>f(o.area,0)],["株あたり葉面積","㎠",o=>f(o.perPlant,0)],["LAI","",o=>f(o.lai,2)]];
+  return `<table><thead><tr><th>項目</th><th class="l">単位</th>${s.map(o=>`<th data-w="${o.r.week}" style="cursor:pointer;text-decoration:underline">${o.r.week}週<br>${md(o.r.date)}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r[0])}</td><td class="l meta">${esc(r[1])}</td>${s.map(o=>`<td>${r[2](o)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+}
+
+// 表示期間 (1週間・2週間・1ヶ月)。どの画面でも同じ選択を使い、端末に覚えておく
+const PERIODS=[[7,"1週間"],[14,"2週間"],[30,"1ヶ月"]];
+const periodDays=()=>{const v=+LS.get("period",14);return PERIODS.some(p=>p[0]===v)?v:14};
+const periodLabel=()=>PERIODS.find(p=>p[0]===periodDays())[1];
+const periodBar=(list=PERIODS,cur=periodDays())=>`<div class="sub"><span class="meta">表示する期間</span><div class="tabs period">${list.map(([d,l])=>`<button data-days="${d}" aria-pressed="${d===cur}">${l}</button>`).join("")}</div></div>`;
+function bindPeriod(host,redraw,key="period"){host.querySelectorAll(".period").forEach(t=>t.onclick=e=>{const b=e.target.closest("[data-days]");if(!b)return;LS.set(key,+b.dataset.days);redraw()})}
+// 環境確認は週のデータなので、期間は 1ヶ月(4週)・2ヶ月(9週)・3ヶ月(13週)
+const EPERIODS=[[4,"1ヶ月"],[9,"2ヶ月"],[13,"3ヶ月"]];
+const envWeeks=()=>{const v=+LS.get("envPeriod",4);return EPERIODS.some(p=>p[0]===v)?v:4};
+const inPeriod=(rows,end)=>{const from=addDays(end,-(periodDays()-1));return rows.filter(r=>r.date>=from&&r.date<=end)};
+
+// ================= 外気象 =================
+function openWeather(date){
+  const host=$("#v-weather"), rec=find("weather",date), d=rec?rec.data:{}, g=x=>getPath(d,x);
+  host.innerHTML=headerBlock("外気象（1日1回・ハウスナビ）",date,rec?rec.user:LS.get("user",""))+
+  `<fieldset><legend>積算日射</legend><div class="row"><label>積算日射量 (MJ/㎡)${inp("solar",g("solar"))}</label></div></fieldset>
+  <fieldset><legend>日の出・日の入り</legend><div class="row"><label>日の出<input type="time" data-p="sunrise" value="${esc(g("sunrise"))}"></label><label>日の入り<input type="time" data-p="sunset" value="${esc(g("sunset"))}"></label><label>日長<span id="wLen" style="font-size:20px;font-weight:800;color:var(--ink);padding:10px 0"></span></label></div></fieldset>
+  <fieldset><legend>外気温</legend><div class="row"><label>最高 (℃)${inp("tmax",g("tmax"))}</label><label>最低 (℃)${inp("tmin",g("tmin"))}</label><label>平均 (℃)${inp("tavg",g("tavg"))}</label></div></fieldset>
+  <fieldset><legend>メモ</legend><textarea data-p="memo">${esc(g("memo"))}</textarea></fieldset>`+saveBar(rec)+`<div id="wTrend"></div>`;
+  cur={kind:"weather",key:date,rec,host,extra:()=>({}),reopen:()=>openWeather($("#inDate").value),onDate:v=>{if(!isDirty()||confirm("日付を変えると、その日の記録を開きます。入力中の内容は下書きに残ります。"))openWeather(v);else $("#inDate").value=date}};
+  cur.recalc=()=>{const dd=collect(host);$("#wLen").textContent=dayLen(dd.sunrise,dd.sunset)};
+  cur.check=()=>{const e=[];host.querySelectorAll("input[inputmode=decimal]").forEach(el=>{const p=el.dataset.p;const x=rangeCheck(el,el.closest("label").firstChild.textContent.trim(),p==="solar"?S.ranges.solar:[-15,45]);if(x)e.push(x)});return e};
+  draftSetup(host);cur.recalc();
+  weatherTrend(date);
+}
+function weatherTrend(date){
+  const el=$("#wTrend");if(!el)return;
+  const rows=inPeriod(recs("weather"),date);
+  el.innerHTML=`<h3>推移（${md(addDays(date,-(periodDays()-1)))}〜${md(date)}・${periodLabel()}）</h3>${periodBar()}`+(rows.length?`${weatherCharts(rows)}<h3>記録</h3><div class="scroll">${weatherTable(rows.slice().sort((a,b)=>b.date.localeCompare(a.date)))}</div>`:`<div class="empty">この期間の記録はありません</div>`);
+  bindRows(el);bindPeriod(el,()=>weatherTrend(date));
+}
+function dayLen(a,b){if(!a||!b)return"—";const m=t=>{const[h,mm]=t.split(":").map(Number);return h*60+mm};const x=m(b)-m(a);return x>0?`${Math.floor(x/60)}時間${x%60}分`:"—"}
+function weatherTable(rows){return `<table><thead><tr><th>日付</th><th class="l">入力者</th><th>積算日射</th><th>日の出</th><th>日の入り</th><th>日長</th><th>最高</th><th>最低</th><th>平均</th><th class="l">メモ</th></tr></thead><tbody class="click">${rows.map(r=>{const d=r.data;return `<tr data-kind="weather" data-key="${esc(r.key)}"><td>${md(r.date)}</td><td class="l">${esc(r.user)}</td><td>${esc(d.solar??"")}</td><td>${esc(d.sunrise||"")}</td><td>${esc(d.sunset||"")}</td><td>${dayLen(d.sunrise,d.sunset)}</td><td>${esc(d.tmax??"")}</td><td>${esc(d.tmin??"")}</td><td>${esc(d.tavg??"")}</td><td class="memo">${esc(d.memo)}</td></tr>`}).join("")}</tbody></table>`}
+
+// ================= 環境確認 (週ごと・号棟ごと。Numbers「環境データ1号棟／４号棟」) =================
+const EGROUPS=[["日射",[["solar","日射量","MJ/㎡",2,[0,40]]]],
+  ["気温",[["tAvg","日平均","℃",1,[-10,50]],["tDay","日中平均","℃",1,[-10,50]],["tAm","午前","℃",1,[-10,50]],["tPm","午後","℃",1,[-10,50]],["tNight","夜間平均","℃",1,[-10,50]]]],
+  ["相対湿度",[["rhDay","日中平均","%",0,[0,100]],["rhNight","夜間平均","%",0,[0,100]]]],
+  ["飽差",[["vpdDay","日中平均","g/㎥",1,[0,40]],["vpdNight","夜間平均","g/㎥",1,[0,40]]]],
+  ["CO2",[["co2","日中平均","ppm",0,[0,3000]]]]];
+const EITEMS=EGROUPS.flatMap(([g,its])=>its.map(([k,l,u,d,r])=>({k,l:g==="日射"?l:g+"・"+l,u,d,r})));
+const envDif=d=>{const a=num(d.tDay),b=num(d.tNight);return a!=null&&b!=null?a-b:null};
+const envVal=(d,k)=>k==="dif"?envDif(d):num(d[k]);
+const ECOLS=[...EITEMS.slice(0,6),{k:"dif",l:"気温・DIF",u:"℃",d:1},...EITEMS.slice(6)];
+function openEnv(date,house){
+  date=monday(date);
+  const hs=S.envHouses;house=hs.includes(house)?house:LS.get("eHouse",hs[0]);if(!hs.includes(house))house=hs[0];LS.set("eHouse",house);
+  const host=$("#v-env"), rec=find("env",date+"_"+house), d=rec?rec.data:{}, g=x=>getPath(d,x);
+  host.innerHTML=headerBlock("環境確認（週1回・号棟ごと）",date,rec?rec.user:LS.get("user",""),`<label>週<span id="eWeek" style="font-size:20px;font-weight:800;color:var(--ink);padding:10px 0">${isoWeek(date)}週（${md(date)}〜${md(addDays(date,6))}）</span></label>`)+
+  `<div class="sub"><div class="tabs" id="eTabs">${hs.map(h=>`<button data-h="${esc(h)}" aria-pressed="${h===house}">${esc(h)}${find("env",date+"_"+h)?" ✓":""}</button>`).join("")}</div><span class="meta">日付はその週の月曜日になります。週の平均値（ハウスナビの週報）を入れてください。</span></div>`+
+  EGROUPS.map(([gname,its])=>`<fieldset><legend>${esc(house)}　${gname}</legend><div class="row">${its.map(([k,l,u])=>`<label>${gname==="日射"?"日射量":l} (${u})${inp(k,g(k))}</label>`).join("")}${gname==="気温"?`<label>DIF（日中−夜間）<span id="eDif" style="font-size:20px;font-weight:800;color:var(--ink);padding:10px 0"></span></label>`:""}</div></fieldset>`).join("")+
+  `<fieldset><legend>メモ</legend><textarea data-p="memo">${esc(g("memo"))}</textarea></fieldset>`+saveBar(rec)+`<div id="eTrend"></div>`;
+  cur={kind:"env",key:date+"_"+house,rec,host,extra:()=>({house}),reopen:()=>openEnv($("#inDate").value,house),
+    after:()=>{const next=hs.find(h=>h!==house&&!find("env",monday($("#inDate").value)+"_"+h));openEnv($("#inDate").value,next||house);if(next)toast(`保存しました。続けて ${next} を入力できます`)},
+    onDate:v=>{if(!v)return;if(!isDirty()||confirm("日付を変えると、その週の記録を開きます。入力中の内容は下書きに残ります。"))openEnv(v,house);else $("#inDate").value=date}};
+  $("#eTabs").onclick=e=>{const b=e.target.closest("[data-h]");if(!b)return;if(isDirty()&&!confirm("入力中の内容は下書きに残ります。号棟を切り替えますか？"))return;openEnv($("#inDate").value,b.dataset.h)};
+  cur.recalc=()=>{const v=envDif(collect(host));$("#eDif").textContent=v==null?"—":f(v,1)+" ℃"};
+  cur.check=()=>{const e=[];host.querySelectorAll("input[inputmode=decimal]").forEach(el=>{const it=EITEMS.find(x=>x.k===el.dataset.p);const x=rangeCheck(el,it.l,it.r);if(x)e.push(x)});return e};
+  draftSetup(host);cur.recalc();
+  envTrend(date,house);
+}
+// 開いている週を最後に、選んだ週数ぶんを表示する
+function envTrend(date,house){
+  const el=$("#eTrend");if(!el)return;
+  const n=envWeeks(), from=addDays(date,-7*(n-1));
+  const rows=recs("env").filter(r=>r.date>=from&&r.date<=date);
+  const weeks=[...new Set(rows.map(r=>r.date))].sort();
+  el.innerHTML=`<h3>1号棟・4号棟の比較（${isoWeek(from)}週〜${isoWeek(date)}週・${EPERIODS.find(p=>p[0]===n)[1]}）</h3>${periodBar(EPERIODS,n)}`+
+    (rows.length?(weeks.length>=2?envCharts(rows).replace(/^<h3>[^<]*<\/h3>/,""):"")+`<div class="scroll">${envCompare(rows,weeks)}</div><h3>${esc(house)} の記録</h3><div class="scroll">${envTable(rows.filter(r=>r.house===house))}</div>`:`<div class="empty">この期間の記録はありません</div>`);
+  bindRows(el);bindPeriod(el,()=>envTrend(date,house),"envPeriod");
+}
+function envCompare(rows,weeks){
+  const hs=S.envHouses, by=(w,h)=>rows.find(r=>r.date===w&&r.house===h), diff=hs.length===2;
+  const head=`<tr><th rowspan="2">項目</th><th rowspan="2" class="l">単位</th>${weeks.slice().reverse().map(w=>`<th colspan="${hs.length+(diff?1:0)}">${isoWeek(w)}週（${md(w)}〜）</th>`).join("")}</tr><tr>${weeks.map(()=>hs.map(h=>`<th>${esc(h)}</th>`).join("")+(diff?`<th>差<br><span class="meta">${esc(hs[0])}−${esc(hs[1])}</span></th>`:"")).join("")}</tr>`;
+  const body=ECOLS.map(it=>`<tr><td>${esc(it.l)}</td><td class="l meta">${esc(it.u)}</td>${weeks.slice().reverse().map(w=>{const v=hs.map(h=>{const r=by(w,h);return r?envVal(r.data,it.k):null});return v.map(x=>`<td>${f(x,it.d)}</td>`).join("")+(diff?`<td class="meta">${v[0]!=null&&v[1]!=null?(v[0]-v[1]>0?"+":"")+f(v[0]-v[1],it.d):"—"}</td>`:"")}).join("")}</tr>`).join("");
+  return `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
+}
+function envCharts(all){
+  const dates=[...new Set(all.map(r=>r.date))].sort();
+  if(dates.length<2)return "";
+  const rows=dates.map(date=>({date,by:Object.fromEntries(all.filter(r=>r.date===date).map(r=>[r.house,r.data]))}));
+  const cs=S.envHouses.map((h,i)=>({h,c:`var(--c${i%3+1})`}));
+  const ser=k=>cs.map(x=>({name:x.h,c:x.c,v:r=>r.by[x.h]?envVal(r.by[x.h],k):null}));
+  const fits={tAvg:5,tDay:5,tAm:5,tPm:5,tNight:5,rhDay:5,rhNight:5,co2:20};
+  return `<h3>推移グラフ（${cs.map(x=>esc(x.h)).join("・")}）</h3><div class="glegend">${cs.map(x=>`<span><i style="background:${x.c}"></i>${esc(x.h)}</span>`).join("")}<span class="meta">グラフに触れると、その週の値が出ます（横軸は週の月曜日）</span></div><div class="gcharts">${ECOLS.map((it,i)=>dateChart("ev"+i,it.l,it.u,rows,ser(it.k),it.d,undefined,fits[it.k])).join("")}</div>`;
+}
+function envTable(rows){
+  rows=rows.slice().sort((a,b)=>b.date.localeCompare(a.date));
+  if(!rows.length)return `<div class="empty">まだ記録がありません</div>`;
+  return `<table><thead><tr><th>週</th><th>月曜日</th><th class="l">号棟</th>${ECOLS.map(it=>`<th>${esc(it.l)}<br><span class="meta">${esc(it.u)}</span></th>`).join("")}<th class="l">入力者</th><th class="l">メモ</th></tr></thead><tbody class="click">${rows.map(r=>`<tr data-kind="env" data-key="${esc(r.key)}"><td>${isoWeek(r.date)}週</td><td>${md(r.date)}</td><td class="l">${esc(r.house)}</td>${ECOLS.map(it=>`<td>${f(envVal(r.data,it.k),it.d)}</td>`).join("")}<td class="l">${esc(r.user)}</td><td class="memo">${esc(r.data.memo)}</td></tr>`).join("")}</tbody></table>`;
+}
+
+// ================= 機械チェック (1日1回・全号棟。チェック項目は「設定」の号棟の表で変更) =================
+const machineItems=()=>S.houses.flatMap(h=>h.checks.map(c=>({h:h.name,c})));
+function openMachine(date){
+  const host=$("#v-machine"), rec=find("machine",date), d=rec?rec.data:{}, g=x=>getPath(d,x);
+  const hs=S.houses.filter(h=>h.checks.length);
+  host.innerHTML=headerBlock("機械チェック（1日1回）",date,rec?rec.user:LS.get("user",""))+
+  `<p class="meta">機械を見て確認したら、チェックを入れてください。チェック項目は「設定」タブの号棟の表で変えられます。</p>`+
+  hs.map(h=>`<fieldset><legend>${esc(h.name)}</legend><div class="row">${h.checks.map(c=>`<label class="chk"><input type="checkbox" data-p="chk.${esc(h.name)}.${esc(c)}" ${g("chk."+h.name+"."+c)?"checked":""}> ${esc(c)}</label>`).join("")}</div></fieldset>`).join("")+
+  `<div class="bar" style="margin:-4px 0 14px"><button class="small" id="mAll">すべてにチェック</button><span class="meta" id="mCount"></span></div>
+  <fieldset><legend>メモ（異常があれば書いてください）</legend><textarea data-p="memo">${esc(g("memo"))}</textarea></fieldset>`+saveBar(rec)+`<div id="mTrend"></div>`;
+  cur={kind:"machine",key:date,rec,host,extra:()=>({}),reopen:()=>openMachine($("#inDate").value),onDate:v=>{if(!v)return;if(!isDirty()||confirm("日付を変えると、その日の記録を開きます。入力中の内容は下書きに残ります。"))openMachine(v);else $("#inDate").value=date}};
+  cur.recalc=()=>{const all=host.querySelectorAll("input[type=checkbox][data-p^='chk.']"),on=[...all].filter(x=>x.checked).length;$("#mCount").textContent=`${on} / ${all.length} 項目チェック済み`};
+  cur.check=()=>[];
+  draftSetup(host);cur.recalc();
+  $("#mAll").onclick=()=>{host.querySelectorAll("input[type=checkbox][data-p^='chk.']").forEach(x=>x.checked=true);host.dispatchEvent(new Event("input"));cur.recalc()};
+  machineTrend(date);
+}
+function machineTrend(date){
+  const el=$("#mTrend");if(!el)return;
+  const rows=inPeriod(recs("machine"),date).sort((a,b)=>b.date.localeCompare(a.date));
+  el.innerHTML=`<h3>記録（${md(addDays(date,-(periodDays()-1)))}〜${md(date)}・${periodLabel()}）</h3>${periodBar()}`+(rows.length?`<div class="scroll">${machineTable(rows)}</div>`:`<div class="empty">この期間の記録はありません</div>`);
+  bindRows(el);bindPeriod(el,()=>machineTrend(date));
+}
+function machineTable(rows){
+  const its=machineItems();
+  return `<table><thead><tr><th rowspan="2">日付</th><th rowspan="2" class="l">入力者</th>${S.houses.filter(h=>h.checks.length).map(h=>`<th colspan="${h.checks.length}">${esc(h.name)}</th>`).join("")}<th rowspan="2" class="l">メモ</th></tr><tr>${its.map(x=>`<th>${esc(x.c)}</th>`).join("")}</tr></thead><tbody class="click">${rows.map(r=>`<tr data-kind="machine" data-key="${esc(r.key)}"><td>${md(r.date)}</td><td class="l">${esc(r.user)}</td>${its.map(x=>getPath(r.data,"chk."+x.h+"."+x.c)?`<td class="ok">✓</td>`:`<td class="ng">—</td>`).join("")}<td class="memo">${esc(r.data.memo)}</td></tr>`).join("")}</tbody></table>`;
+}
+
+// ================= 作業の記録（EC/pH センサーの校正・塩素タブレットの補充） =================
+const LOGS={
+  calib:{t:"EC/pH センサーの校正",f:[["what","校正したセンサー","sel",["EC・pH","ECのみ","pHのみ"]],["where","場所（号棟・機械）","txt"]]},
+  chlorine:{t:"塩素タブレットの補充",f:[["where","補充した場所","txt"],["n","個数","num"]]}
+};
+const newId=()=>Math.random().toString(36).slice(2,10);
+const lastLog=(k,pred)=>recs(k).filter(r=>!pred||pred(r)).sort((a,b)=>b.date.localeCompare(a.date))[0]||null;
+const daysAgo=d=>Math.round((new Date(today()+"T00:00")-new Date(d+"T00:00"))/864e5);
+function renderLogs(){
+  const box=$("#logBoxes");if(!box)return;
+  box.innerHTML=Object.entries(LOGS).map(([k,L])=>{
+    const rows=recs(k).sort((a,b)=>b.date.localeCompare(a.date)||String(b.savedAt).localeCompare(String(a.savedAt)));
+    const last=rows[0];
+    const opts=[...new Set(rows.map(r=>r.data.where).filter(Boolean))];
+    return `<fieldset data-log="${k}"><legend>${L.t}</legend>
+    <p style="margin:0 0 8px">${last?`前回: <b>${md(last.date)}</b>（${daysAgo(last.date)}日前）${last.data.where?"・"+esc(last.data.where):""}`:"まだ記録がありません"}</p>
+    <div class="row"><label>日付<input type="date" class="lg-date" value="${today()}"></label><label>入力者<select class="lg-user">${userOpts(LS.get("user",""))}</select></label>
+    ${L.f.map(([fk,fl,ft,fo])=>ft==="sel"?`<label>${fl}<select class="lg-${fk}">${fo.map(o=>`<option>${esc(o)}</option>`).join("")}</select></label>`:ft==="num"?`<label>${fl}<input class="lg-${fk}" inputmode="decimal"></label>`:`<label>${fl}<input class="lg-${fk}" list="dl-${k}-${fk}"><datalist id="dl-${k}-${fk}">${[...S.houses.map(h=>h.name),...opts].filter((v,i,a)=>a.indexOf(v)===i).map(o=>`<option value="${esc(o)}">`).join("")}</datalist></label>`).join("")}
+    <label class="wide">メモ<input class="lg-memo"></label></div>
+    <div class="bar"><button class="primary lg-add">追加</button></div>
+    ${rows.length?`<div class="scroll"><table><thead><tr><th>日付</th><th class="l">入力者</th>${L.f.map(f=>`<th class="l">${f[1]}</th>`).join("")}<th class="l">メモ</th><th></th></tr></thead><tbody>${rows.slice(0,30).map(r=>`<tr><td>${md(r.date)}</td><td class="l">${esc(r.user)}</td>${L.f.map(f=>`<td class="l">${esc(r.data[f[0]]??"")}</td>`).join("")}<td class="memo">${esc(r.data.memo||"")}</td><td><button class="small lg-del" data-key="${esc(r.key)}">✕</button></td></tr>`).join("")}</tbody></table></div>${rows.length>30?`<p class="meta">新しい30件を表示しています（全部で${rows.length}件）。</p>`:""}`:""}
+    </fieldset>`}).join("");
+  box.querySelectorAll("fieldset[data-log]").forEach(fs=>{
+    const k=fs.dataset.log, L=LOGS[k], q=c=>fs.querySelector(".lg-"+c);
+    fs.querySelector(".lg-add").onclick=async()=>{
+      const date=q("date").value, user=q("user").value;
+      if(!date)return toast("日付を入れてください");
+      if(date>today())return toast("未来の日付は入れられません");
+      if(!user)return toast("入力者を選んでください");
+      const data={memo:q("memo").value.trim()};
+      for(const [fk,,ft] of L.f){const v=q(fk).value.trim();if(ft==="num"&&v!==""&&num(v)==null)return toast("個数は数字で入れてください");data[fk]=ft==="num"&&v!==""?num(v):v}
+      try{await api("/api/records",{kind:k,lid:newId(),date,user,data});LS.set("user",user);R=await api("/api/records");toast(L.t+" を記録しました");renderLogs()}catch(e){toast("保存できませんでした: "+e.message)}
+    };
+    fs.querySelectorAll(".lg-del").forEach(b=>b.onclick=async()=>{
+      const r=find(k,b.dataset.key);if(!r)return;
+      if(!(await dialog(`<p>${md(r.date)} の記録を消しますか？</p>`,[{label:"消す",value:true,cls:"danger"},{label:"やめる",value:false}])))return;
+      try{await api("/api/records",{kind:k,lid:r.lid,date:r.date,user:r.user,data:r.data,deleted:true,force:true});R=await api("/api/records");renderLogs()}catch(e){toast(e.message)}
+    });
+  });
+}
+
+// ================= 肥料の作成 =================
+// 処方（kind=recipe）を登録しておき、作成（kind=fert）は処方を選んで日付を入れるだけ。
+// 作成の記録には、そのときの処方の中身（重量・単価）をそのまま残すので、あとで単価を変えても過去のコストは変わらない。
+// A・Bタンクと酸タンクは別々に作成する（type = "ab" / "acid"）。
+const FTANKS=[["A","Aタンク"],["B","Bタンク"],["acid","酸タンク"]];
+const FTYPE={ab:{t:"A・Bタンク",tanks:["A","B"]},acid:{t:"酸タンク",tanks:["acid"]}};
+const tankName=k=>FTANKS.find(x=>x[0]===k)[1];
+const yen=v=>v==null||!Number.isFinite(v)?"—":Math.round(v).toLocaleString("ja-JP")+" 円";
+const perL=v=>v==null?"—":v.toLocaleString("ja-JP",{maximumFractionDigits:1})+" 円";
+const fertLines=t=>(t&&Array.isArray(t.lines)?t.lines:[]).filter(x=>x&&(String(x.name||"").trim()||String(x.w??"").trim()));
+function fertTanks(d){if(d&&d.tanks)return d.tanks;if(d&&(d.lines||d.vol)){const k={"A液":"A","B液":"B","酸":"acid"}[d.tank]||"A";return {[k]:{vol:d.vol,lines:d.lines}}}return {}}
+function tankCalc(t){
+  const lines=fertLines(t).map(x=>{const w=num(x.w),u=x.unit==="g"?0.001:1,pr=num(x.price);return {name:String(x.name||"").trim(),w,unit:x.unit||"kg",kg:w==null?null:w*u,price:pr,cost:w!=null&&pr!=null?w*u*pr:null}});
+  const total=lines.some(x=>x.cost!=null)?lines.reduce((a,x)=>a+(x.cost||0),0):null, vol=num(t&&t.vol), kg=lines.reduce((a,x)=>a+(x.kg||0),0);
+  return {lines,total,vol,kg,perL:total!=null&&vol>0?total/vol:null,missing:lines.filter(x=>x.w!=null&&x.price==null).length};
+}
+function fertCalc(d){const T=fertTanks(d),tanks={};let total=null,missing=0;for(const [k] of FTANKS){const c=tankCalc(T[k]);tanks[k]=c;if(c.total!=null)total=(total||0)+c.total;missing+=c.missing}return {tanks,total,missing}}
+const fType=d=>d&&d.type==="acid"?"acid":"ab";
+function lastPrice(name){const all=[...recs("recipe"),...recs("fert")].sort((a,b)=>String(b.savedAt).localeCompare(String(a.savedAt)));for(const r of all)for(const t of Object.values(fertTanks(r.data)))for(const x of fertLines(t))if(String(x.name).trim()===name&&num(x.price)!=null)return x;return null}
+const recipesOf=type=>recs("recipe").filter(r=>fType(r.data)===type).sort((a,b)=>String(a.data.name).localeCompare(String(b.data.name),"ja"));
+const fertModeTabs=mode=>`<div class="sub"><div class="tabs" id="fMode">${[["ab","A・Bタンクの作成"],["acid","酸タンクの作成"],["recipe","処方の登録・変更"]].map(([m,l])=>`<button data-m="${m}" aria-pressed="${m===mode}">${l}</button>`).join("")}</div></div>`;
+function bindFertTabs(){$("#fMode").onclick=e=>{const b=e.target.closest("[data-m]");if(!b)return;if(isDirty()&&!confirm("入力中の内容は下書きに残ります。切り替えますか？"))return;LS.set("fMode",b.dataset.m);openFert({mode:b.dataset.m})}}
+function openFert(o){
+  o=o||{};
+  if(o.rid||o.mode==="recipe")return openRecipe(o.rid);
+  let lid=o.lid||newId();
+  const rec=find("fert","f"+lid), dr=LS.get("draft.fert.f"+lid,null), sd=sharedDraft("fert","f"+lid);
+  const type=rec?fType(rec.data):(o.mode==="acid"||o.mode==="ab")?o.mode:((sd&&getPath(sd.data,"v.type"))||(dr&&getPath(dr,"v.type"))||(LS.get("fMode","ab")==="acid"?"acid":"ab"));
+  const d=rec?rec.data:{}, g=x=>getPath(d,x), list=recipesOf(type), FT=FTYPE[type];
+  const host=$("#v-fert");
+  host.innerHTML=headerBlock(`${FT.t}の作成`,rec?rec.date:today(),rec?rec.user:LS.get("user",""))+fertModeTabs(type)+
+  `<input type="hidden" data-p="type" value="${type}">
+  <fieldset><legend>処方を選ぶ</legend>${list.length?`<div class="row"><label class="wide">処方<select data-p="recipeId"><option value="">（選んでください）</option>${list.map(r=>`<option value="${esc(r.lid)}" ${g("recipeId")===r.lid?"selected":""}>${esc(r.data.name)}</option>`).join("")}${rec&&g("recipeId")&&!list.some(r=>r.lid===g("recipeId"))?`<option value="${esc(g("recipeId"))}" selected>${esc(g("name"))}（削除された処方）</option>`:""}</select></label></div>`:`<p>${FT.t}の処方がまだありません。</p><button class="primary" id="fGoRecipe">処方を登録する</button>`}
+  <div class="bar" style="margin-top:8px">${list.length?`<button class="small" id="fEditRecipe">✎ 選んだ処方を編集する</button>`:""}<button class="small" id="fNewRecipe">＋ 新しい処方を作る</button></div>
+  <div id="fPrev" style="margin-top:10px"></div></fieldset>
+  <fieldset><legend>メモ</legend><textarea data-p="memo">${esc(g("memo"))}</textarea></fieldset>`+saveBar(rec)+`<div id="fTrend"></div>`;
+  const snap=v=>{const rid=v.recipeId;if(rec&&rec.data.recipeId===rid&&rec.data.tanks)return {name:rec.data.name,tanks:rec.data.tanks,fixed:true};const r=list.find(x=>x.lid===rid);if(!r)return null;const T=fertTanks(r.data);return {name:r.data.name,tanks:Object.fromEntries(FT.tanks.map(k=>[k,JSON.parse(JSON.stringify(T[k]||{}))]))}};
+  cur={kind:"fert",key:"f"+lid,rec,host,extra:()=>({lid}),reopen:()=>openFert({lid}),after:()=>{toast(`${FT.t}の作成を記録しました`);openFert({mode:type})},onDate:()=>{},
+    augment:v=>{const sn=snap(v);return Object.assign(v,{type,name:sn?sn.name:"",tanks:sn?sn.tanks:{}})}};
+  cur.recalc=()=>{const v=collect(host), sn=snap(v);
+    if(!sn){$("#fPrev").innerHTML="";return}
+    const c=fertCalc({tanks:sn.tanks});
+    $("#fPrev").innerHTML=`${FT.tanks.map(k=>{const t=c.tanks[k];return `<h4 style="margin:10px 0 4px">${tankName(k)}　${t.vol==null?"":f(t.vol,1)+" L"}</h4><div class="scroll"><table><thead><tr><th class="l">肥料</th><th>重量</th><th>単価 (円/kg)</th><th>金額</th></tr></thead><tbody>${t.lines.map(x=>`<tr><td class="l">${esc(x.name)}</td><td>${f(x.w,2)} ${esc(x.unit)}</td><td>${x.price==null?"—":x.price.toLocaleString("ja-JP")}</td><td>${yen(x.cost)}</td></tr>`).join("")||`<tr><td colspan="4" class="meta">肥料なし</td></tr>`}</tbody></table></div><p class="meta" style="margin:2px 0">小計 <b>${yen(t.total)}</b>　1Lあたり <b>${perL(t.perL)}</b></p>`}).join("")}
+    <div class="cards"><dl class="card"><dt>今回の肥料コスト</dt><dd>${yen(c.total)}</dd></dl></div>${sn.fixed?`<p class="meta">作成したときの重量・単価で計算しています（あとで処方を変えても、この記録は変わりません）。</p>`:""}`};
+  cur.check=v=>v.recipeId?[]:[{el:host.querySelector("[data-p=recipeId]"),msg:"処方を選んでください",hard:true}];
+  draftSetup(host);cur.recalc();bindFertTabs();
+  if($("#fGoRecipe"))$("#fGoRecipe").onclick=()=>openRecipe(null,type);
+  $("#fNewRecipe").onclick=()=>{if(isDirty()&&!confirm("入力中の内容は下書きに残ります。切り替えますか？"))return;openRecipe(null,type)};
+  if($("#fEditRecipe"))$("#fEditRecipe").onclick=()=>{const id=host.querySelector("[data-p=recipeId]").value;if(!id)return toast("編集する処方を選んでください");if(!find("recipe","r"+id))return toast("この処方は削除されています");if(isDirty()&&!confirm("入力中の内容は下書きに残ります。切り替えますか？"))return;openRecipe(id)};
+  // 処方ごとの回数・コストと、作成の履歴
+  const made=recs("fert").filter(r=>fType(r.data)===type).sort((a,b)=>b.date.localeCompare(a.date));
+  const agg={};for(const r of made){const k=r.data.recipeId||r.data.name||"?";const a=agg[k]||(agg[k]={name:r.data.name||"(名前なし)",n:0,cost:0,last:r.date,first:r.date});a.n++;a.cost+=fertCalc(r.data).total||0;if(r.date>a.last)a.last=r.date;if(r.date<a.first)a.first=r.date}
+  const yr=today().slice(0,4), yc=made.filter(r=>r.date.startsWith(yr)).reduce((a,r)=>a+(fertCalc(r.data).total||0),0);
+  $("#fTrend").innerHTML=made.length?`<h3>処方ごとの作成回数とコスト（${FT.t}）</h3><div class="scroll"><table><thead><tr><th class="l">処方名</th><th>作成回数</th><th>肥料コスト累計</th><th>1回あたり</th><th>最初</th><th>最後</th></tr></thead><tbody>${Object.values(agg).sort((a,b)=>b.n-a.n).map(a=>`<tr><td class="l"><b>${esc(a.name)}</b></td><td>${a.n} 回</td><td>${yen(a.cost)}</td><td>${yen(a.cost/a.n)}</td><td>${md(a.first)}</td><td>${md(a.last)}</td></tr>`).join("")}</tbody></table></div>
+    <p class="meta">${yr}年の${FT.t}の肥料コスト: <b>${yen(yc)}</b>（${made.filter(r=>r.date.startsWith(yr)).length} 回）</p>
+    <h3>作成の履歴（新しい30件）</h3><div class="scroll">${fertTable(made.slice(0,30))}</div>`:"";
+  bindRows($("#fTrend"));
+}
+// 処方の登録・変更
+function openRecipe(rid,newType,fill){
+  rid=rid||newId();
+  const rec=find("recipe","r"+rid), sd=sharedDraft("recipe","r"+rid), dr=LS.get("draft.recipe.r"+rid,null);
+  const host=$("#v-fert");
+  const render=(d,type)=>{
+    const g=x=>getPath(d,x), FT=FTYPE[type];
+    const nOf=k=>Math.max(3,fertLines(getPath(d,"tanks."+k)).length+1,(getPath(d,`tanks.${k}.lines`)||[]).length,(dr&&getPath(dr.v||{},`tanks.${k}.lines`)||[]).length,(sd&&getPath(sd.data.v||{},`tanks.${k}.lines`)||[]).length);
+    const N=Object.fromEntries(FT.tanks.map(k=>[k,nOf(k)]));
+    const all=recs("recipe").sort((a,b)=>fType(a.data).localeCompare(fType(b.data))||String(a.data.name).localeCompare(String(b.data.name),"ja"));
+    const fnames=[...new Set([...recs("recipe"),...recs("fert")].flatMap(r=>Object.values(fertTanks(r.data)).flatMap(t=>fertLines(t).map(x=>String(x.name).trim()))).filter(Boolean))];
+    const cnt=id=>recs("fert").filter(r=>r.data.recipeId===id).length;
+    host.innerHTML=`<h2>処方の登録・変更</h2>`+fertModeTabs("recipe")+
+    `<h3 style="margin-top:4px">登録している処方</h3>${all.length?`<div class="scroll"><table><thead><tr><th class="l">種類</th><th class="l">処方名</th><th class="l">中身</th><th>1回のコスト</th><th>作成回数</th><th></th></tr></thead><tbody>${all.map(r=>{const c=fertCalc(r.data),ty=fType(r.data);return `<tr class="rRow" data-r="${esc(r.lid)}" style="cursor:pointer${r.lid===rid&&rec?";background:var(--hl)":""}"><td class="l">${FTYPE[ty].t}</td><td class="l"><b>${esc(r.data.name)}</b></td><td class="l meta">${FTYPE[ty].tanks.map(k=>`${tankName(k)} ${c.tanks[k].vol==null?"":f(c.tanks[k].vol,1)+"L"}：${c.tanks[k].lines.map(x=>esc(x.name)+" "+f(x.w,2)+esc(x.unit)).join("、")||"—"}`).join("<br>")}</td><td>${yen(c.total)}</td><td>${cnt(r.lid)} 回</td><td>${r.lid===rid&&rec?`<b class="ok">編集中</b>`:`<button class="small rEdit" data-r="${esc(r.lid)}">✎ 編集</button>`}</td></tr>`}).join("")}</tbody></table></div>`:`<div class="empty">まだ処方がありません</div>`}
+    <div class="bar"><button class="small" id="rNewAB">＋ A・Bタンクの処方を新しく作る</button><button class="small" id="rNewAcid">＋ 酸タンクの処方を新しく作る</button></div>`+
+    `<div id="rForm"></div>`+headerBlock(rec?`処方を編集する：${esc(rec.data.name)}`:`新しい処方（${FT.t}）`,rec?rec.date:today(),rec?rec.user:LS.get("user","")).replace(/^<h2>/,'<h3 style="margin-top:22px">').replace(/<\/h2>/,"</h3>")+
+    `<input type="hidden" data-p="type" value="${type}">
+    <fieldset><legend>処方</legend><div class="row"><label class="wide">処方名<input data-p="name" value="${esc(g("name"))}" placeholder="例: 定植〜1果房"></label><label>種類<span style="font-size:18px;font-weight:700;color:var(--ink);padding:10px 0">${FT.t}</span></label></div>
+    ${rec?`<p class="meta">処方を変えても、これまでに作成した記録のコストは変わりません（作成したときの中身で残っています）。不要になった処方は、いちばん下の「この記録を削除」で消せます。</p><div class="bar"><button class="small" id="rCopy">この処方をコピーして新しく作る</button></div>`:""}</fieldset>
+    ${FT.tanks.map(k=>`<fieldset><legend>${tankName(k)}</legend><div class="row"><label>作成する原液の液量 (L)${inp(`tanks.${k}.vol`,g(`tanks.${k}.vol`))}</label></div>
+    <div class="scroll" style="margin-top:8px"><table class="in"><thead><tr><th>肥料の名前</th><th>重量</th><th>単位</th><th>単価 (円/kg)</th><th>金額</th><th></th></tr></thead><tbody>
+    ${Array.from({length:N[k]},(_,i)=>{const b=`tanks.${k}.lines.${i}`;return `<tr><td><input data-p="${b}.name" type="text" list="dlFertItem" value="${esc(g(b+".name")??"")}" style="min-width:13em;text-align:left"></td><td>${inp(b+".w",g(b+".w"),'style="width:6em"')}</td><td><select data-p="${b}.unit">${["kg","g"].map(u=>`<option ${(g(b+".unit")||"kg")===u?"selected":""}>${u}</option>`).join("")}</select></td><td>${inp(b+".price",g(b+".price"),'style="width:6em"')}</td><td class="c" id="fc_${k}_${i}"></td><td><button class="small fDel" data-t="${k}" data-i="${i}" title="この行を消す">✕</button></td></tr>`}).join("")}
+    </tbody></table></div><div class="bar"><button class="small fAdd" data-t="${k}">＋ 行を追加</button><span id="fT_${k}"></span></div></fieldset>`).join("")}
+    <datalist id="dlFertItem">${fnames.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
+    <fieldset><legend>1回あたりの肥料コスト</legend><div class="cards" id="fSum"></div><p class="meta">肥料の名前を入れると、前回の単価が自動で入ります（単価が空欄のとき）。</p></fieldset>
+    <fieldset><legend>メモ</legend><textarea data-p="memo">${esc(g("memo"))}</textarea></fieldset>`+saveBar(rec);
+    cur={kind:"recipe",key:"r"+rid,rec,host,extra:()=>({lid:rid}),reopen:()=>openRecipe(rid),after:()=>{toast("処方を保存しました");openRecipe(rid)},onDate:()=>{}};
+    const reRender=v=>{const user=$("#inUser").value,date=$("#inDate").value,ini=cur.initial;render(v,type);draftSetup(host);cur.initial=ini;$("#draftNote").innerHTML="";$("#inUser").innerHTML=userOpts(user);$("#inDate").value=date;fillAll(host,v);wire();cur.recalc()};
+    cur.recalc=()=>{const v=collect(host),c=fertCalc(v);
+      for(const k of FT.tanks){for(let i=0;i<N[k];i++){const x=getPath(v,`tanks.${k}.lines.${i}`)||{};const w=num(x.w),pr=num(x.price);const el=$(`#fc_${k}_${i}`);if(el)el.textContent=w!=null&&pr!=null?yen(w*(x.unit==="g"?0.001:1)*pr):""}
+        const t=c.tanks[k];$("#fT_"+k).innerHTML=t.lines.length?`小計 <b>${yen(t.total)}</b>　1Lあたり <b>${perL(t.perL)}</b>　肥料 ${f(t.kg,2)} kg${t.missing?`　<span class="ng">単価なし ${t.missing}件</span>`:""}`:""}
+      $("#fSum").innerHTML=[["1回あたり（合計）",yen(c.total)],...FT.tanks.map(k=>[tankName(k),c.tanks[k].lines.length?`${yen(c.tanks[k].total)}<br><span class="meta" style="font-size:14px">1L ${perL(c.tanks[k].perL)}</span>`:"—"])].map(x=>`<dl class="card"><dt>${x[0]}</dt><dd>${x[1]}</dd></dl>`).join("")};
+    cur.check=v=>{const e=[],c=fertCalc(v);
+      if(!String(v.name||"").trim())e.push({el:host.querySelector("[data-p=name]"),msg:"処方名を入れてください",hard:true});
+      else if(recs("recipe").some(r=>r.lid!==rid&&fType(r.data)===type&&String(r.data.name).trim()===String(v.name).trim()))e.push({el:host.querySelector("[data-p=name]"),msg:"同じ名前の処方がもうあります"});
+      if(!FT.tanks.some(k=>c.tanks[k].lines.length))e.push({msg:"肥料を1つ以上入れてください",hard:true});
+      for(const k of FT.tanks){const t=getPath(v,"tanks."+k)||{};if(fertLines(t).length&&num(t.vol)==null)e.push({el:host.querySelector(`[data-p='tanks.${k}.vol']`),msg:`${tankName(k)} の原液の液量（L）を数字で入れてください`,hard:true});
+        fertLines(t).forEach((x,i)=>{if(!String(x.name||"").trim())e.push({msg:`${tankName(k)} ${i+1}行目の肥料の名前を入れてください`,hard:true});if(num(x.w)==null)e.push({msg:`${tankName(k)} ${x.name||i+1+"行目"} の重量を入れてください`,hard:true})})}
+      host.querySelectorAll("table.in input[inputmode=decimal]").forEach(el=>{const x=rangeCheck(el,el.dataset.p.endsWith(".w")?"重量":"単価",null);if(x)e.push(x)});return e};
+    const wire=()=>{
+      bindFertTabs();
+      host.querySelectorAll(".rRow").forEach(tr=>tr.onclick=()=>{if(tr.dataset.r===rid)return;if(isDirty()&&!confirm("入力中の内容は下書きに残ります。切り替えますか？"))return;openRecipe(tr.dataset.r);$("#rForm").scrollIntoView({behavior:"smooth"})});
+      if($("#rCopy"))$("#rCopy").onclick=()=>{const v=collect(host);v.name=(v.name||"")+"（コピー）";openRecipe(null,type,v);toast("コピーしました。名前を変えて保存してください")};
+      $("#rNewAB").onclick=()=>{if(isDirty()&&!confirm("入力中の内容は下書きに残ります。切り替えますか？"))return;openRecipe(null,"ab")};
+      $("#rNewAcid").onclick=()=>{if(isDirty()&&!confirm("入力中の内容は下書きに残ります。切り替えますか？"))return;openRecipe(null,"acid")};
+      host.querySelectorAll("table.in").forEach(tb=>tb.addEventListener("change",e=>{const t=e.target;if(!/\.lines\.\d+\.name$/.test(t.dataset.p||""))return;const b=t.dataset.p.replace(/\.name$/,"");const pr=host.querySelector(`[data-p='${b}.price']`);if(pr&&!pr.value.trim()){const lp=lastPrice(t.value.trim());if(lp){pr.value=lp.price;const un=host.querySelector(`[data-p='${b}.unit']`);if(un&&lp.unit)un.value=lp.unit;cur.recalc()}}}));
+      host.querySelectorAll(".fAdd").forEach(b=>b.onclick=()=>{const v=collect(host),k=b.dataset.t;const t=getPath(v,"tanks."+k)||{};t.lines=(t.lines||[]).concat([{name:"",w:"",unit:"kg",price:""}]);setPath(v,"tanks."+k,t);reRender(v)});
+      host.querySelectorAll(".fDel").forEach(b=>b.onclick=()=>{const v=collect(host);(getPath(v,`tanks.${b.dataset.t}.lines`)||[]).splice(+b.dataset.i,1);reRender(v)});
+    };
+    return wire;
+  };
+  const type=rec?fType(rec.data):newType||(sd&&getPath(sd.data,"v.type"))||(dr&&getPath(dr,"v.type"))||"ab";
+  const wire=render(rec?rec.data:(fill||{}),type);draftSetup(host);cur.recalc();wire();
+}
+function fertTable(rows){return `<table><thead><tr><th>作成日</th><th class="l">種類</th><th class="l">処方名</th>${FTANKS.map(([,tl])=>`<th class="l">${tl}</th>`).join("")}<th>肥料コスト</th><th class="l">入力者</th><th class="l">メモ</th></tr></thead><tbody class="click">${rows.map(r=>{const c=fertCalc(r.data);return `<tr data-kind="fert" data-key="${esc(r.key)}"><td>${md(r.date)}</td><td class="l">${FTYPE[fType(r.data)].t}</td><td class="l"><b>${esc(r.data.name||"")}</b></td>${FTANKS.map(([k])=>{const t=c.tanks[k];return `<td class="l">${t.lines.length?`${t.vol==null?"":f(t.vol,1)+" L・"}${yen(t.total)}<br><span class="meta">${t.lines.map(x=>`${esc(x.name)} ${f(x.w,2)}${esc(x.unit)}`).join("、")}</span>`:"—"}</td>`}).join("")}<td>${yen(c.total)}</td><td class="l">${esc(r.user)}</td><td class="memo">${esc(r.data.memo||"")}</td></tr>`}).join("")}</tbody></table>`}
+
+// ================= 一覧 =================
+let listKind="kansui", listHouse="";
+function bindRows(host){host.querySelectorAll("tr[data-key]").forEach(tr=>tr.onclick=()=>{const r=find(tr.dataset.kind,tr.dataset.key);if(!r)return;if(r.kind==="kansui")show("kansui",{date:r.date});if(r.kind==="ec")show("ec",{date:r.date,house:r.house});if(r.kind==="growth")show("growth",{house:r.house,week:r.week});if(r.kind==="weather")show("weather",{date:r.date});if(r.kind==="env")show("env",{date:r.date,house:r.house});if(r.kind==="machine")show("machine",{date:r.date});if(r.kind==="fert")show("fert",{lid:r.lid})})}
+function listRows(){const from=$("#lFrom").value,to=$("#lTo").value;return recs(listKind).filter(r=>(!from||r.date>=from)&&(!to||r.date<=to)).sort((a,b)=>b.date.localeCompare(a.date))}
+function kansuiTableData(rows){
+  const head=["日付","入力者","日射量","株/ml","回数","総実測(L)"];
+  S.systems.forEach(s=>{head.push(s.name+" 計算",s.name+" 実測",s.name+" 実測÷計算(%)",s.name+" 株あたりml",s.name+" MJ/10a");(s.meters||[]).forEach(m=>head.push(`${s.name} ${m.label}`,`${s.name} 廃液量`,`${s.name} 廃液率`))});
+  head.push("A液 使用","B液 使用","酸 使用","A液 補充","B液 補充","酸 補充","A液 残量","B液 残量","酸 残量","メモ","保存日時");
+  const body=rows.map(r=>{const d=r.data,c=kansuiCalc(d,r.date),row=[r.date,r.user,c.solar,c.ml??"",d.times,c.total];
+    c.sys.forEach((x,i)=>{row.push(x.calc==null?"":+x.calc.toFixed(1),x.act??"",x.ratio==null?"":+(x.ratio*100).toFixed(1),x.perPlant==null?"":+x.perPlant.toFixed(1),x.perMJ==null?"":+x.perMJ.toFixed(3));x.meters.forEach(m=>row.push(m.now??"",m.amt==null?"":+m.amt.toFixed(3),m.rate==null?"":+m.rate.toFixed(3)))});
+    row.push(...["A","B","acid"].map(t=>(d.use||{})[t]??""),...["A","B","acid"].map(t=>(d.add||{})[t]??""),...["A","B","acid"].map(t=>c.tank[t]==null?"":+c.tank[t].toFixed(2)),d.memo||"",new Date(r.savedAt).toLocaleString("ja-JP"));return row});
+  return {head,body};
+}
+function renderList(){
+  $("#listKinds").innerHTML=[["kansui","潅水"],["ec","EC/pH"],["growth","生育調査"],["weather","外気象"],["env","環境確認"],["machine","機械チェック"],["fert","肥料の作成"]].map(([k,l])=>`<button data-k="${k}" aria-pressed="${k===listKind}">${l}</button>`).join("");
+  const hs=listKind==="ec"?S.houses.map(h=>h.name):listKind==="growth"?S.growth.houses.map(h=>h.name):listKind==="env"?["すべて",...S.envHouses]:[];
+  if(hs.length&&!hs.includes(listHouse))listHouse=hs[0];
+  $("#listHouses").innerHTML=hs.length?`<div class="tabs" id="lh">${hs.map(h=>`<button data-h="${esc(h)}" aria-pressed="${h===listHouse}">${esc(h)}</button>`).join("")}</div>`:"";
+  if($("#lh"))$("#lh").onclick=e=>{const b=e.target.closest("[data-h]");if(b){listHouse=b.dataset.h;renderList()}};
+  const rows=listRows(), host=$("#listTable");
+  if(listKind==="kansui"){
+    if(!rows.length){host.innerHTML=`<div class="empty">この期間の記録はありません</div>`;return}
+    const sumCols=S.systems.map((s,i)=>`<th>${esc(s.name)}<br>実測 / 実測÷計算</th>`).join("");
+    host.innerHTML=`<table><thead><tr><th>日付</th><th class="l">入力者</th><th>日射</th><th>回数</th><th>総実測</th>${sumCols}<th>廃液率</th><th>A / B / 酸 残量</th><th class="l">メモ</th></tr></thead><tbody class="click">${rows.map(r=>{const c=kansuiCalc(r.data,r.date);
+      return `<tr data-kind="kansui" data-key="${esc(r.key)}"><td>${md(r.date)}</td><td class="l">${esc(r.user)}</td><td>${f(c.solar)}</td><td>${esc(r.data.times)}</td><td>${f(c.total,0)}</td>${c.sys.map(x=>`<td>${f(x.act,0)}<br><span class="meta">${pct(x.ratio)}</span></td>`).join("")}<td>${c.sys.flatMap((x,i)=>x.meters.map(m=>m.rate!=null?`${esc(S.systems[i].name)} ${pct(m.rate)}`:"")).filter(Boolean).join("<br>")}</td><td>${["A","B","acid"].map(t=>f(c.tank[t])).join(" / ")}</td><td class="memo">${esc(r.data.memo)}</td></tr>`}).join("")}</tbody></table>`;
+  }else if(listKind==="ec"){
+    const h=S.houses.find(x=>x.name===listHouse), rr=rows.filter(r=>r.house===listHouse);
+    host.innerHTML=rr.length?`${ecCharts(h,rr)}<div class="scroll">${ecTable(rr,h)}</div>`:`<div class="empty">この期間の記録はありません</div>`;
+  }else if(listKind==="fert"){
+    host.innerHTML=rows.length?`<div class="scroll">${fertTable(rows)}</div><p class="meta">この期間の肥料コスト合計: <b>${yen(rows.reduce((a,r)=>a+(fertCalc(r.data).total||0),0))}</b></p>`:`<div class="empty">この期間の記録はありません</div>`;
+  }else if(listKind==="machine"){
+    host.innerHTML=rows.length?`<div class="scroll">${machineTable(rows)}</div>`:`<div class="empty">この期間の記録はありません</div>`;
+  }else if(listKind==="env"){
+    const rr=listHouse==="すべて"?rows:rows.filter(r=>r.house===listHouse);
+    host.innerHTML=rr.length?`${envCharts(rows)}<div class="scroll">${envTable(rr)}</div>`:`<div class="empty">この期間の記録はありません</div>`;
+  }else if(listKind==="weather"){
+    host.innerHTML=rows.length?`${weatherCharts(rows)}<div class="scroll">${weatherTable(rows)}</div>`:`<div class="empty">この期間の記録はありません</div>`;
+  }else{
+    host.innerHTML=`${growthCharts()}<h3>${esc(listHouse)} の表</h3><div class="scroll">${growthMatrix(listHouse)}</div>`;
+    host.querySelectorAll("th[data-w]").forEach(th=>th.onclick=()=>show("growth",{house:listHouse,week:+th.dataset.w}));
+  }
+  bindRows(host);
+}
+$("#listKinds").onclick=e=>{const b=e.target.closest("[data-k]");if(b){listKind=b.dataset.k;renderList()}};
+["#lFrom","#lTo"].forEach(s=>$(s).onchange=()=>{$("#lPeriod").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed","false"));renderList()});
+function setListPeriod(d){LS.set("period",d);$("#lTo").value=today();$("#lFrom").value=addDays(today(),-(d-1));paintListPeriod();renderList()}
+function paintListPeriod(){const d=periodDays(),on=$("#lTo").value===today()&&$("#lFrom").value===addDays(today(),-(d-1));$("#lPeriod").innerHTML=PERIODS.map(([x,l])=>`<button data-days="${x}" aria-pressed="${on&&x===d}">${l}</button>`).join("")}
+$("#lPeriod").onclick=e=>{const b=e.target.closest("[data-days]");if(b)setListPeriod(+b.dataset.days)};
+function downloadCSV(name,head,body){
+  const q=v=>{v=v==null?"":String(v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const txt="\ufeff"+[head,...body].map(r=>r.map(q).join(",")).join("\r\n")+"\r\n";
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"text/csv"}));a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+}
+$("#btnCsv").onclick=()=>{
+  const rows=listRows().sort((a,b)=>a.date.localeCompare(b.date)), stamp=today();
+  if(listKind==="kansui"){const t=kansuiTableData(rows);downloadCSV(`潅水量_${stamp}.csv`,t.head,t.body)}
+  else if(listKind==="ec"){
+    const h=S.houses.find(x=>x.name===listHouse), cols=ecCols(h);
+    const head=["日付","入力者","設定EC","設定pH",...cols.flatMap(c=>[c.l+" EC",c.l+" pH"]),"メモ","保存日時"];
+    const body=rows.filter(r=>r.house===listHouse).map(r=>{const d=r.data,es=ecSetShown(r)||{};return [r.date,r.user,es.ec??"",es.ph??"",...cols.flatMap(c=>[getPath(d,c.p+".ec"),getPath(d,c.p+".ph")]),d.memo,new Date(r.savedAt).toLocaleString("ja-JP")]});
+    downloadCSV(`EC_pH_${listHouse}_${stamp}.csv`,head,body);
+  }else if(listKind==="fert"){
+    const out=[];rows.forEach(r=>{const c=fertCalc(r.data);for(const [k,tl] of FTANKS){const t=c.tanks[k];t.lines.forEach(x=>out.push([r.date,r.data.name||"",tl,t.vol??"",x.name,x.w??"",x.unit,x.price??"",x.cost==null?"":Math.round(x.cost),t.total==null?"":Math.round(t.total),t.perL==null?"":+t.perL.toFixed(1),c.total==null?"":Math.round(c.total),r.user,r.data.memo||""]))}});
+    downloadCSV(`肥料の作成_${stamp}.csv`,["作成日","処方名","タンク","原液の液量(L)","肥料","重量","単位","単価(円/kg)","金額(円)","タンク小計(円)","1Lあたり(円)","3タンク合計(円)","入力者","メモ"],out);
+  }else if(listKind==="machine"){
+    const its=machineItems();
+    downloadCSV(`機械チェック_${stamp}.csv`,["日付","入力者",...its.map(x=>x.h+" "+x.c),"メモ"],rows.map(r=>[r.date,r.user,...its.map(x=>getPath(r.data,"chk."+x.h+"."+x.c)?"✓":""),r.data.memo||""]));
+  }else if(listKind==="env"){
+    const rr=listHouse==="すべて"?rows:rows.filter(r=>r.house===listHouse);
+    downloadCSV(`環境確認_${listHouse}_${stamp}.csv`,["週","月曜日","号棟",...ECOLS.map(it=>`${it.l}(${it.u})`),"入力者","メモ"],rr.map(r=>[isoWeek(r.date),r.date,r.house,...ECOLS.map(it=>{const v=envVal(r.data,it.k);return v==null?"":+v.toFixed(2)}),r.user,r.data.memo||""]));
+  }else if(listKind==="weather"){
+    downloadCSV(`外気象_${stamp}.csv`,["日付","入力者","積算日射量","日の出","日の入り","日長","最高気温","最低気温","平均気温","メモ"],rows.map(r=>{const d=r.data;return [r.date,r.user,d.solar,d.sunrise,d.sunset,dayLen(d.sunrise,d.sunset),d.tmax,d.tmin,d.tavg,d.memo]}));
+  }else{
+    const s=growthSeries(listHouse), n=num(S.growth.plants)||6;
+    const head=["週","調査日","入力者",...GITEMS.flatMap(it=>[...Array.from({length:n},(_,j)=>`${it.label} ${j+1}株目`),`${it.label} 平均`]),"葉数（累計）","葉数（現在）","葉数増加スピード","葉面積増加スピード","葉面積（累計）","株あたり葉面積","LAI","メモ"];
+    const r6=x=>x==null?"":+x.toFixed(4);
+    const body=s.map(o=>[o.r.week,o.r.date,o.r.user,...GITEMS.flatMap(it=>[...Array.from({length:n},(_,j)=>getPath(o.r.data,`v.${it.k}.${j}`)??""),r6(o.a[it.k])]),r6(o.cum),r6(o.nowL),r6(o.speed),r6(o.aSpeed),r6(o.area),r6(o.perPlant),r6(o.lai),o.r.data.memo||""]);
+    downloadCSV(`生育調査_${listHouse}_${stamp}.csv`,head,body);
+  }
+};
+
+// ================= 設定 =================
+// 設定画面は SD（画面の中だけの下書き）を表示し、項目ごとの「保存」を押したときだけ S（全員に反映される設定）を変える
+let SD=null, SN=null, settingsDirty=()=>false; // SN: 保存済みの設定を画面の形に読み直したもの（変更があるかの比較用）
+const SECTIONS={users:["users"],ml:["mlHistory"],sys:["systems"],ec:["ecSetHistory"],houses:["houses"],growth:["growth"],ranges:["ranges"]};
+const secBtn=k=>`<div class="bar secBar"><button class="primary secSave" data-sec="${k}">この項目を保存</button><span class="ng secDirty" data-sec="${k}" hidden>● 保存していない変更があります</span></div>`;
+function renderSettings(keep){
+  if(!keep||!SD)SD=JSON.parse(JSON.stringify(S));
+  const host=$("#v-settings"), s=SD;
+  host.innerHTML=`<h2>設定</h2>
+  <fieldset><legend>記録の書き出し・読み込み（OneDrive への保存）</legend>
+    <p style="margin:0 0 6px">記録はこの iPad の中に保存されています（${INFO.count} 件の版）。iPad をなくしたり壊れたりしたときのために、<b>週に1回は「書き出し」</b>で OneDrive に保存してください。</p>
+    <p class="meta">前回の書き出し: ${LS.get("lastExport",0)?new Date(LS.get("lastExport",0)).toLocaleString("ja-JP"):'<span class="ng">まだ書き出していません</span>'}${INFO.persist?"":"　<span class='ng'>※ホーム画面のアイコンから開くと、記録が消されにくくなります</span>"}</p>
+    <div class="bkup"><button class="primary" id="btnExport">⬆ 書き出し</button><button id="btnImport">⬇ 読み込み</button></div>
+    <input type="file" id="fileImport" accept=".json,application/json" hidden>
+    <details><summary class="meta">使い方</summary><div class="meta" style="line-height:1.8">
+      <b>書き出し</b>: 押すと共有の画面が出ます。「"ファイル"に保存」→「OneDrive」→ 保存したいフォルダを選んで「保存」。<br>
+      <b>読み込み</b>: 押して、書き出したファイル（ベリーズ記録_日付.json）を選びます。今の記録は消えず、足りない分だけが入ります。別の iPad の記録をまとめるときにも使えます。<br>
+      <b>パソコン版からの引っ越し</b>: パソコン版の「設定」→「iPad版へ移すファイルを書き出す」で作ったファイルを、ここで読み込みます。
+    </div></details>
+  </fieldset>
+  <p class="meta">ここから下は、この iPad の設定です（書き出しファイルにも入ります）。<b>項目ごとに「この項目を保存」を押したときだけ反映されます</b>（押さずにほかの画面へ移ると、入力は消えます）。${SS.savedAt?`最終変更 ${new Date(SS.savedAt).toLocaleString("ja-JP")}（${esc(SS.host||"")}）`:"まだ一度も変更されていません（Numbers の値が入っています）"}</p>
+  <fieldset><legend>入力者（1行に1人）</legend><textarea id="sUsers" rows="5">${esc(s.users.join("\n"))}</textarea>${secBtn("users")}</fieldset>
+  <fieldset><legend>潅水の係数</legend>
+    <h3 style="margin-top:4px">株あたり1回の潅水量 (ml) の設定履歴</h3>
+    <p class="meta" style="margin-top:0">「適用開始日」から次の変更までの日は、すべてこの値で計算します（計算量・実測÷計算）。変えた日に1行追加してください。</p>
+    <div class="scroll"><table class="set"><thead><tr><th class="l">適用開始日</th><th>株あたり (ml/回)</th><th class="l">メモ</th><th class="l"></th><th></th></tr></thead><tbody id="sMlH">
+    ${mlHist(s).map((x,i,a)=>`<tr><td class="l"><input type="date" class="mf" value="${esc(x.from)}" style="width:11em"></td><td><input class="n mv" value="${esc(x.ml)}" inputmode="decimal"></td><td class="l"><input class="mm" value="${esc(x.memo||"")}" style="min-width:14em"></td><td class="l meta">${i===a.length-1?"<b class='ok'>今の値</b>":`〜 ${md(addDays(a[i+1].from,-1))}`}</td><td><button class="small rmM">✕</button></td></tr>`).join("")}
+    </tbody></table></div><div class="bar"><button class="small" id="addMl">＋ 変更を追加</button></div>${secBtn("ml")}
+    <h3>系統の係数</h3>
+    <div class="scroll"><table class="set"><thead><tr><th>系統</th><th>面積(㎡)</th><th>ベット長(m)</th><th>株間(m)</th><th class="l">廃液メーター</th><th></th></tr></thead><tbody id="sSys">
+    ${s.systems.map((x,i)=>`<tr data-i="${i}"><td><input class="nm" value="${esc(x.name)}" style="width:6em"></td><td><input class="n ar" value="${esc(x.area)}"></td><td><input class="n bd" value="${esc(x.bed)}"></td><td><input class="n pt" value="${esc(x.pitch)}"></td>
+      <td class="l"><select class="mt">${[["","なし"],["m3","音波（㎥）"],["L","回転（L）"],["m3,L","音波＋回転"]].map(([v,l])=>`<option value="${v}" ${(x.meters||[]).map(m=>m.unit).join(",")===v?"selected":""}>${l}</option>`).join("")}</select></td><td><button class="small rmS">✕</button></td></tr>`).join("")}
+    </tbody></table></div><div class="bar"><button class="small" id="addSys">＋ 系統を追加</button></div>${secBtn("sys")}
+  </fieldset>
+  <fieldset><legend>EC・pH の設定履歴</legend>
+    <p class="meta" style="margin-top:0">「適用開始日」から次の変更までの日は、この設定値を EC/pH 入力の画面と一覧に出します。ふだんは「全棟」で1行追加します。ある号棟だけ違う値にするときだけ「号棟だけ追加」で号棟を選んで入れてください（その号棟は、次に全棟の行を入れた日から全棟の値に戻ります）。</p>
+    <div class="cards">${(()=>{const c=ecHist(S).filter(x=>x.house==="全棟").slice(-1)[0];return `<dl class="card"><dt>今の設定（全棟・保存済み）${c?`${md(c.from)}〜`:""}</dt><dd>${c?`EC ${c.ec===""?"—":esc(c.ec)} / pH ${c.ph===""?"—":esc(c.ph)}`:"未設定"}</dd></dl>`})()}</div>
+    <div class="scroll"><table class="set"><thead><tr><th class="l">適用開始日</th><th class="l">号棟</th><th>設定 EC</th><th>設定 pH</th><th class="l">メモ</th><th class="l"></th><th></th></tr></thead><tbody id="sEcH">
+    ${ecHist(s).map((x,i,a)=>{const nx=a.slice(i+1).find(y=>y.from>x.from&&(y.house===x.house||y.house==="全棟"));return `<tr><td class="l"><input type="date" class="ef" value="${esc(x.from)}" style="width:11em"></td><td class="l"><select class="eh">${["全棟",...s.houses.map(h=>h.name),...(x.house!=="全棟"&&!s.houses.some(h=>h.name===x.house)?[x.house]:[])].map(h=>`<option ${h===x.house?"selected":""}>${esc(h)}</option>`).join("")}</select></td><td><input class="n ee" value="${esc(x.ec)}" inputmode="decimal"></td><td><input class="n ep" value="${esc(x.ph)}" inputmode="decimal"></td><td class="l"><input class="em" value="${esc(x.memo||"")}" style="min-width:12em"></td><td class="l meta">${nx?`〜 ${md(addDays(nx.from,-1))}`:"<b class='ok'>今の値</b>"}</td><td><button class="small rmE">✕</button></td></tr>`}).join("")}
+    </tbody></table></div><div class="bar"><button class="small" id="addEc">＋ 変更を追加（全棟）</button><button class="small" id="addEcH">＋ 号棟だけ追加</button></div>${secBtn("ec")}
+  </fieldset>
+  <fieldset><legend>号棟（EC・pH）</legend><div class="scroll"><table class="set"><thead><tr><th>号棟</th><th>給液・廃液</th><th>培地内</th><th class="l">入力する曜日</th><th class="l">培地内の曜日</th><th class="l">機械チェック項目（「,」区切り）</th><th></th></tr></thead><tbody id="sHouse">
+    ${s.houses.map((x,i)=>`<tr data-i="${i}"><td><input class="nm" value="${esc(x.name)}" style="width:6em"></td><td><select class="sd"><option value="西,東" ${x.sides.length>1?"selected":""}>西・東</option><option value="" ${x.sides.length===1?"selected":""}>1か所</option></select></td><td><input type="checkbox" class="md" ${x.medium?"checked":""}></td><td class="l" style="white-space:nowrap">${hDays(x).map((v,j)=>`<label style="display:inline-flex;flex-direction:column;align-items:center;font-size:13px;margin-right:2px">${WD[j]}<input type="checkbox" class="dy" data-j="${j}" ${v?"checked":""} style="width:22px;min-height:22px;height:22px"></label>`).join("")}</td>
+      <td class="l" style="white-space:nowrap">${x.medium?mDays(x).map((v,j)=>`<label style="display:inline-flex;flex-direction:column;align-items:center;font-size:13px;margin-right:2px">${WD[j]}<input type="checkbox" class="my" data-j="${j}" ${v?"checked":""} style="width:22px;min-height:22px;height:22px"></label>`).join(""):'<span class="meta">—</span>'}</td><td><input class="ck" value="${esc(x.checks.join(","))}" style="min-width:20em"></td><td><button class="small rmH">✕</button></td></tr>`).join("")}
+  </tbody></table></div><div class="bar"><button class="small" id="addHouse">＋ 号棟を追加</button></div>${secBtn("houses")}</fieldset>
+  <fieldset><legend>生育調査</legend><div class="row">
+    <label>調査株数<input id="sPlants" value="${esc(s.growth.plants)}" inputmode="numeric"></label>
+    <label>葉面積の係数<input id="sCoef" value="${esc(s.growth.leafCoef)}" inputmode="decimal"></label>
+    <label class="wide">調査する号棟と栽植密度（1行に「号棟:栽植密度」）<textarea id="sGH" rows="3">${esc(s.growth.houses.map(h=>h.name+":"+h.density).join("\n"))}</textarea></label></div>${secBtn("growth")}</fieldset>
+  <fieldset><legend>注意を出す範囲</legend><div class="row">
+    <label>EC 下限<input id="rEc0" value="${esc(s.ranges.ec[0])}"></label><label>EC 上限<input id="rEc1" value="${esc(s.ranges.ec[1])}"></label>
+    <label>pH 下限<input id="rPh0" value="${esc(s.ranges.ph[0])}"></label><label>pH 上限<input id="rPh1" value="${esc(s.ranges.ph[1])}"></label>
+    <label>日射量 上限<input id="rSo1" value="${esc(s.ranges.solar[1])}"></label></div>${secBtn("ranges")}</fieldset>
+  <h2 style="margin-top:28px">作業の記録</h2>
+  <p class="meta" style="margin-top:0">ここは「追加」を押すとすぐに共有フォルダへ保存されます。</p>
+  <div id="logBoxes"></div>
+  <fieldset style="margin-top:24px"><legend>Numbers の過去データ（アプリに入っています）</legend><div id="impBox" class="meta">読み込み中…</div></fieldset>`;
+  renderLogs();
+  api("/api/import").then(list=>{
+    $("#impBox").innerHTML=list.length?list.map(x=>`<p style="margin:4px 0">${esc(x.source||x.file)}（${x.count}件）</p><button data-f="${esc(x.file)}" class="impBtn">取り込む</button>`).join("")+`<p class="meta">起動したときに自動で取り込まれます（すでに入っている日・号棟・週は飛ばすので重複しません）。うまく入っていないときだけ押してください。</p>`:"取り込むファイルはありません。";
+    $$(".impBtn").forEach(b=>b.onclick=async()=>{b.disabled=true;b.textContent="取り込み中…";try{const r=await api("/api/import",{file:b.dataset.f});R=await api("/api/records");restMemo.clear();b.textContent="取り込みました";toast(`${r.added}件 取り込みました（すでにあった ${r.skipped}件は飛ばしました）`)}catch(e){b.disabled=false;b.textContent="取り込む";toast(e.message)}});
+  }).catch(()=>{$("#impBox").textContent="取り込みの情報を読めませんでした"});
+  const read=()=>{
+    const n=v=>num(v)??"";
+    const o=JSON.parse(JSON.stringify(SD));
+    o.users=$("#sUsers").value.split(/\n/).map(x=>x.trim()).filter(Boolean);
+    o.mlHistory=$$("#sMlH tr").map(tr=>({from:tr.querySelector(".mf").value,ml:n(tr.querySelector(".mv").value),memo:tr.querySelector(".mm").value.trim()})).filter(x=>x.from&&x.ml!=="").sort((a,b)=>a.from.localeCompare(b.from));
+    delete o.mlPerPlant;
+    o.ecSetHistory=$$("#sEcH tr").map(tr=>({from:tr.querySelector(".ef").value,house:tr.querySelector(".eh").value,ec:n(tr.querySelector(".ee").value),ph:n(tr.querySelector(".ep").value),memo:tr.querySelector(".em").value.trim()})).filter(x=>x.from&&(x.ec!==""||x.ph!=="")).sort((a,b)=>a.from.localeCompare(b.from));
+    o.systems=$$("#sSys tr").map(tr=>({name:tr.querySelector(".nm").value.trim(),area:n(tr.querySelector(".ar").value),bed:n(tr.querySelector(".bd").value),pitch:n(tr.querySelector(".pt").value),
+      meters:tr.querySelector(".mt").value.split(",").filter(Boolean).map((u,j,a)=>({unit:u,label:a.length>1?`メーター${j+1}(${u==="m3"?"音波":"回転"})`:"廃液メーター"}))})).filter(x=>x.name);
+    o.houses=$$("#sHouse tr").map(tr=>({name:tr.querySelector(".nm").value.trim(),sides:tr.querySelector(".sd").value?["西","東"]:[""],medium:tr.querySelector(".md").checked,days:[...tr.querySelectorAll(".dy")].map(x=>x.checked),mediumDays:tr.querySelectorAll(".my").length?[...tr.querySelectorAll(".my")].map(x=>x.checked):mDays({}),checks:tr.querySelector(".ck").value.split(/[,、]/).map(x=>x.trim()).filter(Boolean)})).filter(x=>x.name);
+    o.growth={plants:n($("#sPlants").value)||6,leafCoef:n($("#sCoef").value)||1.48,houses:$("#sGH").value.split(/\n/).map(l=>l.split(/[:：]/)).filter(a=>a[0].trim()).map(a=>({name:a[0].trim(),density:n(a[1])}))};
+    o.ranges={ec:[n($("#rEc0").value),n($("#rEc1").value)],ph:[n($("#rPh0").value),n($("#rPh1").value)],solar:[0,n($("#rSo1").value)]};
+    return o;
+  };
+  host.querySelectorAll("#sHouse .md").forEach(b=>b.onchange=()=>{SD=read();renderSettings(true)});
+  host.querySelectorAll(".rmM").forEach(b=>b.onclick=()=>{if(confirm("この設定を消しますか？（「この項目を保存」で反映されます）"))b.closest("tr").remove()});
+  host.querySelectorAll(".rmE").forEach(b=>b.onclick=()=>{if(confirm("この設定を消しますか？（「この項目を保存」で反映されます）"))b.closest("tr").remove()});
+  $("#addEc").onclick=()=>{SD=read();const e=ecHist(SD).filter(x=>x.house==="全棟").slice(-1)[0]||{};SD.ecSetHistory.push({from:today(),house:"全棟",ec:e.ec??"",ph:e.ph??"",memo:""});renderSettings(true)};
+  $("#addEcH").onclick=()=>{SD=read();const e=ecHist(SD).slice(-1)[0]||{};SD.ecSetHistory.push({from:today(),house:SD.houses[0].name,ec:e.ec??"",ph:e.ph??"",memo:""});renderSettings(true)};
+  $("#addMl").onclick=()=>{SD=read();const l=mlHist(SD).slice(-1)[0];SD.mlHistory.push({from:today(),ml:l?l.ml:"",memo:""});renderSettings(true)};
+  host.querySelectorAll(".rmS,.rmH").forEach(b=>b.onclick=()=>{if(confirm("この行を消しますか？（今までの記録はファイルに残ります）"))b.closest("tr").remove()});
+  $("#addSys").onclick=()=>{SD=read();SD.systems.push({name:(SD.systems.length+1)+"系統",area:"",bed:"",pitch:"",meters:[]});renderSettings(true)};
+  $("#addHouse").onclick=()=>{SD=read();SD.houses.push({name:"",sides:["西","東"],medium:false,days:[true,false,false,false,false,false,false],checks:[]});renderSettings(true)};
+  if(!keep||!SN)SN=read();
+  const secDiff=(o,k)=>SECTIONS[k].some(f=>JSON.stringify(o[f])!==JSON.stringify(SN[f]));
+  const paintDirty=()=>{const o=read();host.querySelectorAll(".secDirty").forEach(el=>el.hidden=!secDiff(o,el.dataset.sec))};
+  settingsDirty=()=>!host.hidden&&!!host.querySelector(".secSave")&&Object.keys(SECTIONS).some(k=>secDiff(read(),k));
+  host.oninput=paintDirty;host.onchange=paintDirty;paintDirty();
+  host.querySelectorAll(".secSave").forEach(b=>b.onclick=async()=>{
+    const k=b.dataset.sec, all=read(), keys=SECTIONS[k];
+    const chk={users:()=>all.users.length||"入力者を1人以上入れてください",ml:()=>all.mlHistory.length||"株あたり ml の設定を1つ以上入れてください",sys:()=>all.systems.length||"系統を1つ以上入れてください",houses:()=>all.houses.length||"号棟を1つ以上入れてください",growth:()=>all.growth.houses.length||"生育調査の号棟を1つ以上入れてください"}[k];
+    const bad=chk&&chk();if(typeof bad==="string")return toast(bad);
+    const put=base=>{const o=JSON.parse(JSON.stringify(base));for(const f of keys)o[f]=all[f];delete o.savedAt;delete o.host;return o};
+    try{
+      let r=await api("/api/settings",{settings:put(S),baseSavedAt:SS.savedAt||""});
+      if(r.conflict){
+        // ほかの人が別の項目を変えていたら、その変更は残して、この項目だけ上書きする
+        const L=mergeSettings(r.latest);
+        if(keys.some(f=>JSON.stringify(L[f])!==JSON.stringify(S[f]))&&!(await dialog("<p>画面を開いた後に、他の人がこの項目を変えています。自分の内容で上書きしますか？</p>",[{label:"上書きする",value:true,cls:"primary"},{label:"やめる",value:false}])))return;
+        r=await api("/api/settings",{settings:put(L),force:true});
+      }
+      SS=r;S=mergeSettings(r);restMemo.clear();for(const f of keys)SN[f]=JSON.parse(JSON.stringify(all[f]));
+      for(const f of keys)SD[f]=JSON.parse(JSON.stringify(S[f]));
+      const keepOther=read();for(const f of keys)keepOther[f]=SD[f];SD=keepOther;
+      toast("保存しました（全員に反映されます）");renderSettings(true);
+    }catch(e){toast(e.message)}
+  });
+  $("#btnExport").onclick=exportBackup;
+  $("#btnImport").onclick=()=>$("#fileImport").click();
+  $("#fileImport").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)importBackup(f)};
+}
+
+// ================= 起動 =================
+(async()=>{
+  try{await loadAll();$("#homeDate").value=today();show("home")}
+  catch(e){document.querySelector("main").innerHTML=`<div class="errs"><b>記録を開けませんでした</b>${esc(e.message)}</div>`}
+})();
+</script>
+</body>
+</html>
