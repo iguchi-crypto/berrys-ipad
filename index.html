@@ -154,7 +154,6 @@ body.off #offline{display:block}
     <button data-v="growth">生育調査入力</button>
     <button data-v="weather">外気象</button>
     <button data-v="env">環境確認</button>
-    <button data-v="nippo">環境日報</button>
     <button data-v="machine">機械チェック</button>
     <button data-v="fert">肥料の作成</button>
     <button data-v="list">記録一覧</button>
@@ -178,7 +177,6 @@ body.off #offline{display:block}
   <section id="v-growth" hidden></section>
   <section id="v-weather" hidden></section>
   <section id="v-env" hidden></section>
-  <section id="v-nippo" hidden></section>
   <section id="v-machine" hidden></section>
   <section id="v-fert" hidden></section>
   <section id="v-list" hidden>
@@ -272,7 +270,7 @@ function mergeSettings(saved){
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2600)}
 // ================= この iPad の中の保存（IndexedDB）。今までのサーバーの代わり =================
 // しくみは今までと同じ: 1回の保存 = 1つの版。上書きせずに版を足し、一番新しい版を表示します。
-const APP_VER="2026.12.18-3";
+const APP_VER="2026.12.18-4";
 const BUILTIN_IMPORTS=[];
 const KINDS={kansui:r=>r.date,ec:r=>r.date+"_"+r.house,growth:r=>"w"+r.week+"_"+r.house,weather:r=>r.date,env:r=>r.date+"_"+r.house,machine:r=>r.date,calib:r=>r.date+"_"+r.lid,chlorine:r=>r.date+"_"+r.lid,fert:r=>"f"+r.lid,recipe:r=>"r"+r.lid,draft:r=>r.dkey};
 const DB={db:null,recs:[],sets:[]};
@@ -401,9 +399,9 @@ function show(v,opt){
   if(cur&&isDirty()&&v!==view&&!confirm("入力中の内容は下書きとしてこの端末に残ります。移動しますか？"))return;
   if(view==="settings"&&v!=="settings"&&settingsDirty()&&!confirm("設定に保存していない変更があります。保存せずに移動しますか？（変更は消えます）"))return;
   view=v;
-  for(const s of ["home","kansui","ec","growth","weather","env","nippo","machine","fert","list","settings"])$("#v-"+s).hidden=s!==v;
+  for(const s of ["home","kansui","ec","growth","weather","env","machine","fert","list","settings"])$("#v-"+s).hidden=s!==v;
   // 入力画面は1つだけ残す（同じ id の入力欄が2つあると、隠れた方を読んでしまうため）
-  for(const s of ["kansui","ec","growth","weather","env","nippo","machine","fert"])if(s!==v)$("#v-"+s).innerHTML="";
+  for(const s of ["kansui","ec","growth","weather","env","machine","fert"])if(s!==v)$("#v-"+s).innerHTML="";
   $$("#nav button").forEach(b=>b.setAttribute("aria-current",b.dataset.v===v));
   cur=null;
   if(v==="home")renderHome();
@@ -413,7 +411,6 @@ function show(v,opt){
   if(v==="weather")openWeather(opt&&opt.date||homeDate());
   if(v==="machine")openMachine(opt&&opt.date||homeDate());
   if(v==="fert")openFert(opt||{});
-  if(v==="nippo")openNippo(opt&&opt.house);
   if(v==="env")openEnv(opt&&opt.date||addDays(homeDate(),-1),opt&&opt.house);
   if(v==="list"){if(!$("#lFrom").value&&!$("#lTo").value){const d=periodDays();$("#lTo").value=today();$("#lFrom").value=addDays(today(),-(d-1))}paintListPeriod();renderList()}
   if(v==="settings")renderSettings();
@@ -937,176 +934,110 @@ const EITEMS=EGROUPS.flatMap(([g,its])=>its.map(([k,l,u,d,r])=>({k,l:g==="日射
 const envDif=d=>{const a=num(d.tDay),b=num(d.tNight);return a!=null&&b!=null?a-b:null};
 const envVal=(d,k)=>k==="dif"?envDif(d):num(d[k]);
 const ECOLS=[...EITEMS.slice(0,6),{k:"dif",l:"気温・DIF",u:"℃",d:1},...EITEMS.slice(6)];
-// ---- 日報の貼り付け: 見出し (気温・湿度・飽差・CO2・日射 と 日中・夜間・午前・午後・平均) と数値を組み合わせて読み取る ----
-// 表をコピーした形 (見出しの行の下に数値の行) と、「見出し 数値」が並ぶ形の両方に対応。最高・最低・外気の値は使わない。
-function parseEnvPaste(text,want){
-  text=String(text||"").replace(/[０-９．－，：／]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[ＣC][ＯO][２2]/gi,"CO2").replace(/℃|％|%|g\/㎥|g\/m3|ppm|MJ\/㎡|MJ\/m2/gi,"");
-  const out={},p2=n=>String(n).padStart(2,"0");
-  const dOf=s=>{const m=String(s).match(/(20\d\d)\s*[\/\-年.]\s*(\d{1,2})\s*[\/\-月.]\s*(\d{1,2})/);return m?`${m[1]}-${p2(m[2])}-${p2(m[3])}`:null};
-  const grp=t=>/日射/.test(t)?"solar":/飽差|VPD|HD/i.test(t)?"vpd":/湿度|RH/i.test(t)?"rh":/CO2|二酸化炭素|炭酸/i.test(t)?"co2":/気温|温度|室温/.test(t)?"t":null;
-  const per=t=>/午前/.test(t)?"Am":/午後/.test(t)?"Pm":/夜間|夜|ナイト|night/i.test(t)?"Night":/日中|昼|デイ|day/i.test(t)?"Day":/平均|24/.test(t)?"Avg":null;
-  const bad=t=>/最高|最低|最大|最小|外気|屋外|積算時間|日時|時刻/.test(t);
-  const key=(g,p)=>g==="solar"?"solar":g==="co2"?(p==="Night"?null:"co2"):g==="t"?(p?"t"+p:"tAvg"):(g==="rh"||g==="vpd")&&(p==="Day"||p==="Night")?g+p:null;
-  const isNum=c=>/^[-+]?\d+(\.\d+)?$/.test(String(c).replace(/,/g,"").trim());
-  const set=(k,v)=>{if(k&&out[k]==null&&v!=null&&isFinite(v))out[k]=+v};
-  const raw=text.split(/\r?\n/).filter(l=>l.trim()).map(l=>/\t/.test(l)?l.split("\t").map(c=>c.trim()):l.trim().split(/\s+/));
-  const hasNum=l=>l.some(c=>c&&isNum(c));
-  for(const l of raw)for(const c of l){const d=dOf(c);if(d&&!out._date)out._date=d}
-  // 1) 表の形: 見出しの行 (数値なし) の下に数値の行。タブ区切りなら列の位置で合わせる (上の段の見出しは右へ引き継ぐ)
-  const cand=raw.map((l,i)=>i).filter(i=>i>0&&hasNum(raw[i])&&!hasNum(raw[i-1])&&!raw[i].some(c=>c&&!isNum(c)&&!dOf(c)&&(grp(c)||per(c))));
-  const vi=cand.find(i=>raw[i].some(x=>dOf(x)===want))??cand[0];
-  if(vi!=null){
-    const row=raw[vi], bot=raw[vi-1], top=vi>1&&!hasNum(raw[vi-2])?raw[vi-2]:[];
-    const d=row.map(dOf).find(Boolean);if(d)out._date=d;
-    let tg=null;
-    const n=Math.max(row.length,bot.length,top.length);
-    for(let i=0;i<n;i++){
-      const t=top[i]||"",b=bot[i]||"",v=row[i]||"";
-      if(t)tg=bad(t)?"x":grp(t);
-      if(!v||!isNum(v)||bad(b))continue;
-      const g=grp(b)||(top.length?tg:null);if(!g||g==="x")continue;
-      set(key(g,per(b)||(grp(b)?null:per(t))),parseFloat(v.replace(/,/g,"")));
-    }
+// ---- ハウスナビの1分おきCSV (measure_data_<機器名>_<日付>0000_to_...2359.csv) から環境確認の値を作る ----
+// 日中 = 日の出〜日の入り、午前 = 日の出〜12時、午後 = 12時〜日の入り、夜間 = その日の日の入り〜翌日の日の出、
+// 日平均 = その日の日の出〜翌日の日の出。値はニッポーの日報と同じく小数を切り捨てる。
+// 夜間と日平均は翌日のCSVの朝の分が要るので、読み込んだ日ごとの集計をこの端末に残しておく。
+const ENVCSV_KEEP=70; // 日
+function csvSplit(line){const out=[];let cur="",q=false;for(let i=0;i<line.length;i++){const c=line[i];if(q){if(c==='"'){if(line[i+1]==='"'){cur+='"';i++}else q=false}else cur+=c}else if(c==='"')q=true;else if(c===","){out.push(cur);cur=""}else cur+=c}out.push(cur);return out}
+function parseNaviCSV(text,fileName){
+  const lines=text.replace(/^\uFEFF/,"").split(/\r?\n/).filter(l=>l.trim());
+  if(lines.length<10)throw new Error("行が少なすぎます");
+  const h=csvSplit(lines[0]).map(x=>x.trim());
+  const ix=re=>h.findIndex(x=>re.test(x));
+  const iT=ix(/^温度\(/),iRH=ix(/^相対湿度/),iCO=ix(/^CO2濃度/),iV=ix(/^飽差\(/),iSun=ix(/^日の出/),iSet=ix(/^日の入り/),iSol=ix(/^日積算日射量/),iSR=ix(/^日射 \(補正後\)/),iD=ix(/日時/);
+  if(iD<0||iT<0)throw new Error("ハウスナビの計測データ（日時・温度の列）ではありません");
+  const agg=()=>({n:0,T:0,RH:0,nRH:0,V:0,nV:0,CO:0,nCO:0});
+  const g={day:agg(),am:agg(),pm:agg(),eve:agg(),morn:agg()};
+  let date=null,sr=null,ss=null,sol=null,solSum=0;
+  const rows=lines.slice(1).map(csvSplit);
+  for(const r of rows){const a=+r[iSun],b=+r[iSet];if(a>0&&b>a){sr=a;ss=b}}
+  if(sr==null)throw new Error("日の出・日の入りの列がありません");
+  const v=(r,i)=>{if(i<0)return null;const s=(r[i]||"").trim();if(s===""||s==="-")return null;const n=+s;return isFinite(n)?n:null};
+  for(const r of rows){
+    const m=String(r[iD]).match(/(\d{4})\/(\d{1,2})\/(\d{1,2})\s+(\d{1,2}):(\d{2})/);if(!m)continue;
+    const d=`${m[1]}-${String(m[2]).padStart(2,"0")}-${String(m[3]).padStart(2,"0")}`;
+    if(!date)date=d;if(d!==date)continue;
+    const t=+m[4]*60+ +m[5], T=v(r,iT);if(T==null)continue;
+    const put=k=>{const x=g[k];x.n++;x.T+=T;const rh=v(r,iRH),vv=v(r,iV),co=v(r,iCO);if(rh!=null){x.RH+=rh;x.nRH++}if(vv!=null){x.V+=vv;x.nV++}if(co!=null){x.CO+=co;x.nCO++}};
+    if(t<sr)put("morn");else if(t<ss){put("day");put(t<720?"am":"pm")}else put("eve");
+    const s=v(r,iSol);if(s!=null)sol=s;const w=v(r,iSR);if(w!=null)solSum+=w*60;
   }
-  // 2) 「見出し 数値」の並び (同じ行、または「気温」だけの行の下に「日中 18.4 夜間 8.2」)
-  let ctx=null;
-  for(const l of raw){
-    const cells=l.filter(c=>c);
-    if(!hasNum(cells)){if(cells.length===1&&grp(cells[0]))ctx=grp(cells[0]);continue}
-    let g=null,lab="";
-    for(const c of cells){
-      if(isNum(c)){
-        if(lab&&!bad(lab))set(key(grp(lab)||g||ctx,per(lab)),parseFloat(c.replace(/,/g,"")));
-        lab="";continue;
-      }
-      if(dOf(c))continue;
-      if(grp(c))g=grp(c);
-      lab=lab&&!(per(lab)&&per(c))?lab+c:c;
-    }
+  if(!date||!g.day.n)throw new Error("この日の計測値がありません");
+  const dev=(fileName.match(/measure_data_(.+?)_\d{12}_to_/)||[])[1]||"";
+  return {date,dev,sr,ss,solar:sol!=null?sol:solSum/1e6,g,rows:rows.length};
+}
+const trunc=(x,d)=>x==null||!isFinite(x)?null:Math.trunc(x*10**d+1e-9*Math.sign(x))/10**d;
+function envFromCSV(house,date){
+  const st=LS.get("envcsv",{}), a=st[house+"|"+date];if(!a)return null;
+  const nx=st[house+"|"+addDays(date,1)];
+  const m=(x,k,n)=>x[n]?x[k]/x[n]:null, G=a.g;
+  const out={solar:trunc(a.solar,2),tDay:trunc(m(G.day,"T","n"),1),tAm:trunc(m(G.am,"T","n"),1),tPm:trunc(m(G.pm,"T","n"),1),rhDay:trunc(m(G.day,"RH","nRH"),0),vpdDay:trunc(m(G.day,"V","nV"),1),co2:trunc(m(G.day,"CO","nCO"),0)};
+  if(nx){
+    const N=nx.g.morn,E=G.eve,sum=(k)=>E[k]+N[k];
+    out.tNight=trunc(sum("T")/(E.n+N.n),1);out.rhNight=trunc(sum("RH")/(E.nRH+N.nRH),0);out.vpdNight=trunc(sum("V")/(E.nV+N.nV),1);
+    out.tAvg=trunc((G.day.T+sum("T"))/(G.day.n+E.n+N.n),1);
   }
-  return out;
+  return {v:out,next:!!nx,dev:a.dev};
 }
-// ---- ニッポークラウドの日報の表 (「基準日含む過去7日間のデータ」) を何日分もまとめて読み取る ----
-// 列: 日射量・気温(日平均/日中平均/午前/午後/夜間平均/DIF)・相対湿度(日中/夜間)・飽差(日中/夜間)・CO2 日中平均。見出しが読めないときはこの順番とみなす。
-const ENV_FIXED=["solar","tAvg","tDay","tAm","tPm","tNight","dif","rhDay","rhNight","vpdDay","vpdNight","co2"];
-function parseEnvDays(text,base){
-  text=String(text||"").replace(/[０-９．－，：／]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[ＣC][ＯO][２2]/gi,"CO2");
-  const p2=n=>String(n).padStart(2,"0"), isNum=c=>/^[-+]?\d+(\.\d+)?$/.test(String(c).trim());
-  const full=text.match(/(20\d\d)\s*[\/\-年.]\s*(\d{1,2})\s*[\/\-月.]\s*(\d{1,2})/);
-  const by=full?+full[1]:+base.slice(0,4), bm=full?+full[2]:+base.slice(5,7);
-  const dOf=c=>{c=String(c).trim();let m=c.match(/^(20\d\d)[\/\-.](\d{1,2})[\/\-.](\d{1,2})/);if(m)return `${m[1]}-${p2(m[2])}-${p2(m[3])}`;m=c.match(/^(\d{1,2})\/(\d{1,2})(\s*\(.\))?$/);if(!m)return null;const mo=+m[1];return `${mo>bm+1?by-1:mo<bm-10?by+1:by}-${p2(mo)}-${p2(m[2])}`};
-  const grp=t=>/DIF/i.test(t)?"dif":/日射/.test(t)?"solar":/飽差/.test(t)?"vpd":/湿度/.test(t)?"rh":/CO2/i.test(t)?"co2":/気温|温度/.test(t)?"t":null;
-  const per=t=>/午前/.test(t)?"Am":/午後/.test(t)?"Pm":/夜間/.test(t)?"Night":/日中/.test(t)?"Day":/平均/.test(t)?"Avg":null;
-  const key=t=>{const g=grp(t),p=per(t);return g==="dif"?"dif":g==="solar"?"solar":g==="co2"?"co2":g==="t"?(p?"t"+p:null):(g==="rh"||g==="vpd")&&(p==="Day"||p==="Night")?g+p:null};
-  const tab=/\t/.test(text);
-  const out={};
-  if(tab){
-    const lines=text.split(/\r?\n/).map(l=>l.split("\t").map(c=>c.trim()));
-    // 見出しの行 (改行入りの見出しは前後の行をつなげて読む)
-    let cols=null;
-    const hl=lines.filter(l=>!l.some(dOf)).map(l=>l.filter(c=>c&&key(c)).map(key));
-    const best=hl.sort((a,b)=>b.length-a.length)[0]||[];
-    if(best.length>=8&&new Set(best).size===best.length)cols=best;
-    cols=cols||ENV_FIXED;
-    for(const l of lines){
-      const di=l.findIndex(dOf);if(di<0)continue;
-      const date=dOf(l[di]), vals=l.slice(di+1);
-      if(!vals.some(isNum))continue;
-      const d={};
-      cols.forEach((k,i)=>{const v=vals[i];if(v!=null&&isNum(v)&&k!=="dif")d[k]=String(+v)});
-      out[date]=d;
-    }
-  }else{
-    // タブがない (1つずつ改行・空白で並ぶ) ときは、日付のあとに12個そろっている行だけ読む
-    const tk=text.split(/\s+/).filter(Boolean);
-    for(let i=0;i<tk.length;i++){
-      const date=dOf(tk[i]);if(!date)continue;
-      const vals=[];let j=i+1;
-      while(j<tk.length&&!dOf(tk[j])&&!/週$/.test(tk[j])&&isNum(tk[j]))vals.push(tk[j++]);
-      if(vals.length===ENV_FIXED.length){const d={};ENV_FIXED.forEach((k,n)=>{if(k!=="dif")d[k]=String(+vals[n])});out[date]=d}
-      else if(vals.length)out[date]={_bad:vals.length};
-    }
+function csvHouseOf(dev){
+  const map=LS.get("csvHouse",{}), hs=S.envHouses;
+  if(map[dev]&&hs.includes(map[dev]))return map[dev];
+  const z=dev.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)), n=+(z.match(/(\d+)\s*$/)||[])[1];
+  return hs[(n>=1&&n<=hs.length)?n-1:0];
+}
+async function readCSVFile(file){
+  const buf=await file.arrayBuffer();
+  let t=new TextDecoder("utf-8").decode(buf);
+  if(!/日時/.test(t.slice(0,2000))){try{t=new TextDecoder("shift_jis").decode(buf)}catch(e){}}
+  return t;
+}
+async function loadEnvCSV(files,curHouse,curDate){
+  const st=LS.get("envcsv",{}), got=[], ng=[];
+  for(const f of files){
+    try{const a=parseNaviCSV(await readCSVFile(f),f.name);const house=csvHouseOf(a.dev);a.house=house;st[house+"|"+a.date]=a;got.push(a)}catch(e){ng.push(`${f.name}: ${e.message}`)}
   }
-  return out;
+  const lim=addDays(today(),-ENVCSV_KEEP);for(const k of Object.keys(st))if(k.split("|")[1]<lim)delete st[k];
+  LS.set("envcsv",st);
+  return {got,ng};
 }
-// ================= 環境日報: ニッポークラウドの「基準日含む過去7日間のデータ」を貼り付けて表で見せ、日ごとに「反映」で環境確認に入れる =================
-// 貼り付けた表は号棟ごとにこの端末に残すので、次に開いたときも同じ表が出る
-const NCOLS=[["solar","日射量","MJ/㎡",2],["tAvg","気温・日平均","℃",1],["tDay","気温・日中平均","℃",1],["tAm","気温・午前","℃",1],["tPm","気温・午後","℃",1],["tNight","気温・夜間平均","℃",1],["dif","気温・DIF","℃",1],["rhDay","相対湿度・日中平均","%RH",0],["rhNight","相対湿度・夜間平均","%RH",0],["vpdDay","飽差・日中平均","g/㎥",1],["vpdNight","飽差・夜間平均","g/㎥",1],["co2","CO2・日中平均","ppm",0]];
-function openNippo(house){
-  const hs=S.envHouses;house=hs.includes(house)?house:LS.get("eHouse",hs[0]);if(!hs.includes(house))house=hs[0];LS.set("eHouse",house);
-  const host=$("#v-nippo"), saved=LS.get("nippo_"+house,null);
-  host.innerHTML=`<h2>環境日報（ニッポークラウド）</h2>
-  <fieldset><legend>基本</legend><div class="row"><label>入力者<select id="inUser">${userOpts(LS.get("user",""))}</select></label></div></fieldset>
-  <div class="sub"><div class="tabs" id="nTabs">${hs.map(h=>`<button data-h="${esc(h)}" aria-pressed="${h===house}">${esc(h)}</button>`).join("")}</div></div>
-  <fieldset><legend>${esc(house)} の日報を貼り付け</legend><p class="meta" style="margin-top:0">ニッポークラウドで ${esc(house)} の「基準日含む過去7日間のデータ」の表を、見出しの行から最後の行までなぞって選んでコピーし、ここに貼り付けて「表にする」を押してください。毎日貼り付けると、新しい日が表に増えます。</p>
-  <textarea id="nPaste" rows="4" placeholder="ここに日報の表を貼り付け"></textarea><div class="bar"><button type="button" class="primary" id="nGo">表にする</button><button type="button" id="nClear">貼り付けを消す</button><span class="meta" id="nMsg"></span></div></fieldset>
-  <div id="nTable"></div>`;
-  $("#nTabs").onclick=e=>{const b=e.target.closest("[data-h]");if(b)openNippo(b.dataset.h)};
-  $("#inUser").onchange=()=>{if($("#inUser").value)LS.set("user",$("#inUser").value)};
-  $("#nClear").onclick=()=>{$("#nPaste").value="";$("#nMsg").textContent=""};
-  $("#nGo").onclick=()=>{
-    const days=parseEnvDays($("#nPaste").value,today());
-    const ds=Object.keys(days);
-    if(!ds.length){$("#nMsg").innerHTML=`<span style="color:var(--bad)">表を読み取れませんでした。見出しの行から最後の行まで選んでコピーしてください。</span>`;return}
-    const keep=(LS.get("nippo_"+house,null)||{}).days||{};
-    for(const d of ds)if(!days[d]._bad||!keep[d])keep[d]=days[d];   // 新しく貼った値で置きかえる (日付ごと)
-    const lim=addDays(today(),-62);for(const d of Object.keys(keep))if(d<lim)delete keep[d];   // 2ヶ月より前は表から外す (記録は消えない)
-    LS.set("nippo_"+house,{days:keep,at:new Date().toISOString()});
-    $("#nPaste").value="";$("#nMsg").textContent=`${ds.length} 日分を表にしました`;
-    nippoTable(house);
-  };
-  nippoTable(house);
-}
-function nippoTable(house){
-  const el=$("#nTable"), st=LS.get("nippo_"+house,null), days=st&&st.days||{}, t=today();
-  const ds=Object.keys(days).sort().reverse();
-  if(!ds.length){el.innerHTML=`<div class="empty">まだ貼り付けた表がありません</div>`;return}
-  const same=(a,b)=>EITEMS.every(it=>(num(a[it.k])??null)===(num(b[it.k])??null));
-  const row=date=>{
-    const d=days[date], rec=find("env",date+"_"+house);
-    let btn,stt;
-    if(d._bad){stt=`<span style="color:var(--bad)">読めませんでした</span>`;btn=""}
-    else if(!rec){stt=date>=t?`<span class="meta">今日（途中の値）</span>`:"まだ";btn=`<button type="button" class="primary small" data-r="${date}">反映</button>`}
-    else if(same(rec.data,d)){stt=`<b style="color:var(--okc)">✓ 反映済み</b>`;btn=`<button type="button" class="small" data-go="${date}">見る</button>`}
-    else{stt=`<span style="color:var(--bad)">環境確認とちがう値</span>`;btn=`<button type="button" class="small" data-r="${date}">上書き反映</button>`}
-    const dv=d.tDay!=null&&d.tNight!=null?num(d.tDay)-num(d.tNight):null;
-    return `<tr><td>${md(date)}</td><td>${btn}</td><td class="l">${stt}</td>${NCOLS.map(([k,,,dg])=>`<td>${k==="dif"?f(dv,1):d[k]!=null?esc(d[k]):"—"}</td>`).join("")}</tr>`;
-  };
-  const todo=ds.filter(x=>!days[x]._bad&&x<t&&!find("env",x+"_"+house));
-  el.innerHTML=`<h3>${esc(house)} の日報（新しい日が上）</h3><div class="bar" style="margin-bottom:8px">${todo.length?`<button type="button" class="primary" id="nAll">まだの ${todo.length} 日をすべて反映</button>`:""}<span class="meta">「反映」を押すと、その日の値が「環境確認」に入ります。</span></div>
-  <div class="scroll"><table><thead><tr><th>日付</th><th></th><th class="l">環境確認</th>${NCOLS.map(([,l,u])=>`<th>${esc(l)}<br><span class="meta">${esc(u)}</span></th>`).join("")}</tr></thead><tbody>${ds.map(row).join("")}</tbody></table></div>`;
-  const save=async list=>{
-    const user=$("#inUser").value;if(!user){toast("入力者を選んでください");$("#inUser").focus();return}
-    let ok=0;const ng=[];
-    for(const date of list){
-      const rec=find("env",date+"_"+house), data=Object.assign({},days[date],{memo:rec&&rec.data.memo||""});
-      try{const r=await api("/api/records",{kind:"env",date,house,user,data,baseSavedAt:rec?rec.savedAt:null,force:!!rec});if(r&&r.conflict)ng.push(md(date));else ok++}catch(e){ng.push(md(date)+" "+e.message)}
-    }
-    LS.set("user",user);R=await api("/api/records");restMemo.clear();
-    toast(`${house} の ${ok} 日分を環境確認に反映しました`+(ng.length?`（できなかった日: ${ng.join("、")}）`:""));
-    nippoTable(house);
-  };
-  el.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{const date=b.dataset.r;if(find("env",date+"_"+house)&&!confirm(`${md(date)} の環境確認の値を、この日報の値で上書きしますか？`))return;save([date])});
-  el.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>show("env",{date:b.dataset.go,house}));
-  if($("#nAll"))$("#nAll").onclick=()=>save(todo);
+// CSV から計算した値を、空いている欄にだけ入れる (保存済みの値は変えない)
+function envCsvFill(host,date,house){
+  const note=LS.get("envCsvNote","");LS.set("envCsvNote","");
+  const c=envFromCSV(house,date), msg=$("#eCsvMsg");
+  if(!c){if(note)msg.innerHTML=note+`<br>${md(date)} ${esc(house)} の CSV はまだ読み込まれていません。`;return}
+  const put=[];
+  for(const it of EITEMS){const v=c.v[it.k];if(v==null)continue;const el=host.querySelector(`[data-p="${it.k}"]`);if(el&&el.value.trim()===""){el.value=String(v);el.dispatchEvent(new Event("input",{bubbles:true}));put.push(it.l)}}
+  cur.recalc&&cur.recalc();
+  msg.innerHTML=(note?note+"<br>":"")+(put.length?`<b>CSV（${esc(c.dev)}）から ${put.length} 項目を入れました。</b>確かめて「保存する」を押してください。`:`CSV（${esc(c.dev)}）の値はすでに入っています。`)+(c.next?"":`<br>夜間・日平均は、${md(addDays(date,1))} の CSV を読み込むと入ります。`);
 }
 function openEnv(date,house){
   const hs=S.envHouses;house=hs.includes(house)?house:LS.get("eHouse",hs[0]);if(!hs.includes(house))house=hs[0];LS.set("eHouse",house);
   const host=$("#v-env"), rec=find("env",date+"_"+house), d=rec?rec.data:{}, g=x=>getPath(d,x);
   host.innerHTML=headerBlock("環境確認（毎日・号棟ごと）",date,rec?rec.user:LS.get("user",""))+
   `<div class="sub"><div class="tabs" id="eTabs">${hs.map(h=>`<button data-h="${esc(h)}" aria-pressed="${h===house}">${esc(h)}${find("env",date+"_"+h)?" ✓":""}</button>`).join("")}</div><span class="meta">その日の日報の値を入れてください。</span></div>`+
-  `<div class="bar" style="margin:-4px 0 12px"><button type="button" id="eNippo">📋 環境日報（ニッポークラウドの表を貼り付けて反映）</button></div>`+
+  `<fieldset><legend>ハウスナビの CSV から入れる</legend><p class="meta" style="margin-top:0">ニッポークラウドからダウンロードした1日分の計測データ（measure_data_…csv、1号棟・4号棟の2つ一緒でも可）を選ぶと、日射・気温・湿度・飽差・CO2 を計算して下の欄に入れます。夜間と日平均は、翌日の CSV も読み込むと入ります。</p><div class="bar"><button type="button" class="primary" id="eCsvBtn">📄 CSV を読み込む</button><input type="file" id="eCsv" accept=".csv,text/csv" multiple hidden><span class="meta">ハウスナビアドバンス１ → ${esc(S.envHouses[0]||"")}、２ → ${esc(S.envHouses[1]||"")}</span></div><div id="eCsvMsg" class="meta"></div></fieldset>`+
   EGROUPS.map(([gname,its])=>`<fieldset><legend>${esc(house)}　${gname}</legend><div class="row">${its.map(([k,l,u])=>`<label>${gname==="日射"?"日射量":l} (${u})${inp(k,g(k))}</label>`).join("")}${gname==="気温"?`<label>DIF（日中−夜間）<span id="eDif" style="font-size:20px;font-weight:800;color:var(--ink);padding:10px 0"></span></label>`:""}</div></fieldset>`).join("")+
   `<fieldset><legend>メモ</legend><textarea data-p="memo">${esc(g("memo"))}</textarea></fieldset>`+saveBar(rec)+`<div id="eTrend"></div>`;
   cur={kind:"env",key:date+"_"+house,rec,host,extra:()=>({house}),reopen:()=>openEnv($("#inDate").value,house),
     after:()=>{const next=hs.find(h=>h!==house&&!find("env",monday($("#inDate").value)+"_"+h));openEnv($("#inDate").value,next||house);if(next)toast(`保存しました。続けて ${next} を入力できます`)},
     onDate:v=>{if(!v)return;if(!isDirty()||confirm("日付を変えると、その日の記録を開きます。入力中の内容は下書きに残ります。"))openEnv(v,house);else $("#inDate").value=date}};
-  $("#eNippo").onclick=()=>show("nippo",{house});
+  $("#eCsvBtn").onclick=()=>$("#eCsv").click();
+  $("#eCsv").onchange=async e=>{
+    const fs=[...e.target.files];e.target.value="";if(!fs.length)return;
+    const r=await loadEnvCSV(fs);
+    if(!r.got.length){$("#eCsvMsg").innerHTML=`<span style="color:var(--bad)">読み込めませんでした: ${esc(r.ng.join(" / "))}</span>`;return}
+    const pick=r.got.find(a=>a.house===house)||r.got[0];
+    LS.set("envCsvNote",`${r.got.map(a=>`${md(a.date)} ${esc(a.house)}（${esc(a.dev)}）`).join("、")} を読み込みました。`+(r.ng.length?`<br><span style="color:var(--bad)">読めなかったファイル: ${esc(r.ng.join(" / "))}</span>`:""));
+    if(isDirty()&&!confirm("入力中の内容は下書きに残ります。CSV の日の記録を開きますか？"))return;
+    openEnv(pick.date,pick.house);
+  };
   $("#eTabs").onclick=e=>{const b=e.target.closest("[data-h]");if(!b)return;if(isDirty()&&!confirm("入力中の内容は下書きに残ります。号棟を切り替えますか？"))return;openEnv($("#inDate").value,b.dataset.h)};
   cur.recalc=()=>{const v=envDif(collect(host));$("#eDif").textContent=v==null?"—":f(v,1)+" ℃"};
   cur.check=()=>{const e=[];host.querySelectorAll("input[inputmode=decimal]").forEach(el=>{const it=EITEMS.find(x=>x.k===el.dataset.p);const x=rangeCheck(el,it.l,it.r);if(x)e.push(x)});return e};
   draftSetup(host);cur.recalc();
   envTrend(date,house);
+  envCsvFill(host,date,house);
 }
 // 開いている週を最後に、選んだ週数ぶんを表示する
 function envTrend(date,house){
