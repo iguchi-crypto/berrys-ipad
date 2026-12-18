@@ -1001,7 +1001,7 @@ async function readCSVFile(file){
 async function loadEnvCSV(files,curHouse,curDate){
   const st=LS.get("envcsv",{}), got=[], ng=[];
   for(const f of files){
-    try{const a=parseNaviCSV(f.text!=null?f.text:await readCSVFile(f),f.name);const house=csvHouseOf(a.dev);a.house=house;st[house+"|"+a.date]=a;got.push(a)}catch(e){ng.push(`${f.name}: ${e.message}`)}
+    try{const a=parseNaviCSV(typeof f.text==="string"?f.text:await readCSVFile(f),f.name);const house=csvHouseOf(a.dev);a.house=house;st[house+"|"+a.date]=a;got.push(a)}catch(e){ng.push(`${f.name}: ${e.message}`)}
   }
   const lim=addDays(today(),-ENVCSV_KEEP);for(const k of Object.keys(st))if(k.split("|")[1]<lim)delete st[k];
   LS.set("envcsv",st);
