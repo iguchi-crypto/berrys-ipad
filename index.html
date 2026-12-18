@@ -154,6 +154,7 @@ body.off #offline{display:block}
     <button data-v="growth">生育調査入力</button>
     <button data-v="weather">外気象</button>
     <button data-v="env">環境確認</button>
+    <button data-v="nippo">環境日報</button>
     <button data-v="machine">機械チェック</button>
     <button data-v="fert">肥料の作成</button>
     <button data-v="list">記録一覧</button>
@@ -177,6 +178,7 @@ body.off #offline{display:block}
   <section id="v-growth" hidden></section>
   <section id="v-weather" hidden></section>
   <section id="v-env" hidden></section>
+  <section id="v-nippo" hidden></section>
   <section id="v-machine" hidden></section>
   <section id="v-fert" hidden></section>
   <section id="v-list" hidden>
@@ -270,7 +272,7 @@ function mergeSettings(saved){
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2600)}
 // ================= この iPad の中の保存（IndexedDB）。今までのサーバーの代わり =================
 // しくみは今までと同じ: 1回の保存 = 1つの版。上書きせずに版を足し、一番新しい版を表示します。
-const APP_VER="2026.12.18-2";
+const APP_VER="2026.12.18-3";
 const BUILTIN_IMPORTS=[];
 const KINDS={kansui:r=>r.date,ec:r=>r.date+"_"+r.house,growth:r=>"w"+r.week+"_"+r.house,weather:r=>r.date,env:r=>r.date+"_"+r.house,machine:r=>r.date,calib:r=>r.date+"_"+r.lid,chlorine:r=>r.date+"_"+r.lid,fert:r=>"f"+r.lid,recipe:r=>"r"+r.lid,draft:r=>r.dkey};
 const DB={db:null,recs:[],sets:[]};
@@ -399,9 +401,9 @@ function show(v,opt){
   if(cur&&isDirty()&&v!==view&&!confirm("入力中の内容は下書きとしてこの端末に残ります。移動しますか？"))return;
   if(view==="settings"&&v!=="settings"&&settingsDirty()&&!confirm("設定に保存していない変更があります。保存せずに移動しますか？（変更は消えます）"))return;
   view=v;
-  for(const s of ["home","kansui","ec","growth","weather","env","machine","fert","list","settings"])$("#v-"+s).hidden=s!==v;
+  for(const s of ["home","kansui","ec","growth","weather","env","nippo","machine","fert","list","settings"])$("#v-"+s).hidden=s!==v;
   // 入力画面は1つだけ残す（同じ id の入力欄が2つあると、隠れた方を読んでしまうため）
-  for(const s of ["kansui","ec","growth","weather","env","machine","fert"])if(s!==v)$("#v-"+s).innerHTML="";
+  for(const s of ["kansui","ec","growth","weather","env","nippo","machine","fert"])if(s!==v)$("#v-"+s).innerHTML="";
   $$("#nav button").forEach(b=>b.setAttribute("aria-current",b.dataset.v===v));
   cur=null;
   if(v==="home")renderHome();
@@ -411,6 +413,7 @@ function show(v,opt){
   if(v==="weather")openWeather(opt&&opt.date||homeDate());
   if(v==="machine")openMachine(opt&&opt.date||homeDate());
   if(v==="fert")openFert(opt||{});
+  if(v==="nippo")openNippo(opt&&opt.house);
   if(v==="env")openEnv(opt&&opt.date||addDays(homeDate(),-1),opt&&opt.house);
   if(v==="list"){if(!$("#lFrom").value&&!$("#lTo").value){const d=periodDays();$("#lTo").value=today();$("#lFrom").value=addDays(today(),-(d-1))}paintListPeriod();renderList()}
   if(v==="settings")renderSettings();
@@ -1026,58 +1029,79 @@ function parseEnvDays(text,base){
   }
   return out;
 }
-// 貼り付けた何日分かを表で見せ、選んだ日をまとめて保存する
-function envDaysPreview(days,house){
-  const host=$("#ePasteMsg"), t=today();
-  const ds=Object.keys(days).sort();
+// ================= 環境日報: ニッポークラウドの「基準日含む過去7日間のデータ」を貼り付けて表で見せ、日ごとに「反映」で環境確認に入れる =================
+// 貼り付けた表は号棟ごとにこの端末に残すので、次に開いたときも同じ表が出る
+const NCOLS=[["solar","日射量","MJ/㎡",2],["tAvg","気温・日平均","℃",1],["tDay","気温・日中平均","℃",1],["tAm","気温・午前","℃",1],["tPm","気温・午後","℃",1],["tNight","気温・夜間平均","℃",1],["dif","気温・DIF","℃",1],["rhDay","相対湿度・日中平均","%RH",0],["rhNight","相対湿度・夜間平均","%RH",0],["vpdDay","飽差・日中平均","g/㎥",1],["vpdNight","飽差・夜間平均","g/㎥",1],["co2","CO2・日中平均","ppm",0]];
+function openNippo(house){
+  const hs=S.envHouses;house=hs.includes(house)?house:LS.get("eHouse",hs[0]);if(!hs.includes(house))house=hs[0];LS.set("eHouse",house);
+  const host=$("#v-nippo"), saved=LS.get("nippo_"+house,null);
+  host.innerHTML=`<h2>環境日報（ニッポークラウド）</h2>
+  <fieldset><legend>基本</legend><div class="row"><label>入力者<select id="inUser">${userOpts(LS.get("user",""))}</select></label></div></fieldset>
+  <div class="sub"><div class="tabs" id="nTabs">${hs.map(h=>`<button data-h="${esc(h)}" aria-pressed="${h===house}">${esc(h)}</button>`).join("")}</div></div>
+  <fieldset><legend>${esc(house)} の日報を貼り付け</legend><p class="meta" style="margin-top:0">ニッポークラウドで ${esc(house)} の「基準日含む過去7日間のデータ」の表を、見出しの行から最後の行までなぞって選んでコピーし、ここに貼り付けて「表にする」を押してください。毎日貼り付けると、新しい日が表に増えます。</p>
+  <textarea id="nPaste" rows="4" placeholder="ここに日報の表を貼り付け"></textarea><div class="bar"><button type="button" class="primary" id="nGo">表にする</button><button type="button" id="nClear">貼り付けを消す</button><span class="meta" id="nMsg"></span></div></fieldset>
+  <div id="nTable"></div>`;
+  $("#nTabs").onclick=e=>{const b=e.target.closest("[data-h]");if(b)openNippo(b.dataset.h)};
+  $("#inUser").onchange=()=>{if($("#inUser").value)LS.set("user",$("#inUser").value)};
+  $("#nClear").onclick=()=>{$("#nPaste").value="";$("#nMsg").textContent=""};
+  $("#nGo").onclick=()=>{
+    const days=parseEnvDays($("#nPaste").value,today());
+    const ds=Object.keys(days);
+    if(!ds.length){$("#nMsg").innerHTML=`<span style="color:var(--bad)">表を読み取れませんでした。見出しの行から最後の行まで選んでコピーしてください。</span>`;return}
+    const keep=(LS.get("nippo_"+house,null)||{}).days||{};
+    for(const d of ds)if(!days[d]._bad||!keep[d])keep[d]=days[d];   // 新しく貼った値で置きかえる (日付ごと)
+    const lim=addDays(today(),-62);for(const d of Object.keys(keep))if(d<lim)delete keep[d];   // 2ヶ月より前は表から外す (記録は消えない)
+    LS.set("nippo_"+house,{days:keep,at:new Date().toISOString()});
+    $("#nPaste").value="";$("#nMsg").textContent=`${ds.length} 日分を表にしました`;
+    nippoTable(house);
+  };
+  nippoTable(house);
+}
+function nippoTable(house){
+  const el=$("#nTable"), st=LS.get("nippo_"+house,null), days=st&&st.days||{}, t=today();
+  const ds=Object.keys(days).sort().reverse();
+  if(!ds.length){el.innerHTML=`<div class="empty">まだ貼り付けた表がありません</div>`;return}
   const same=(a,b)=>EITEMS.every(it=>(num(a[it.k])??null)===(num(b[it.k])??null));
-  const info=ds.map(date=>{
+  const row=date=>{
     const d=days[date], rec=find("env",date+"_"+house);
-    if(d._bad)return {date,bad:true,st:`<span style="color:var(--bad)">読めませんでした（空欄のある日はタブ区切りでコピーしてください）</span>`,on:false};
-    const n=EITEMS.filter(it=>d[it.k]!=null).length;
-    if(!rec)return {date,d,rec,st:date>=t?"新しい記録（今日の分は途中の値です）":"新しい記録",on:date<t};
-    if(same(rec.data,d))return {date,d,rec,st:"入力済み（同じ値）",on:false};
-    return {date,d,rec,st:`<b style="color:var(--bad)">入力済み・値がちがう（保存すると上書き）</b>`,on:false};
-  });
-  host.innerHTML=`<h3 style="margin:12px 0 6px">${esc(house)} の日報 ${ds.length} 日分を読み取りました</h3><div class="scroll"><table><thead><tr><th>保存</th><th>日付</th><th class="l">状態</th>${EITEMS.map(it=>`<th>${esc(it.l)}<br><span class="meta">${esc(it.u)}</span></th>`).join("")}</tr></thead><tbody>${info.map((x,i)=>`<tr><td>${x.bad?"":`<input type="checkbox" data-i="${i}" ${x.on?"checked":""} style="width:26px;height:26px">`}</td><td>${md(x.date)}</td><td class="l">${x.st}</td>${EITEMS.map(it=>`<td>${x.d&&x.d[it.k]!=null?esc(x.d[it.k]):"—"}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
-  <div class="bar" style="margin-top:10px"><button type="button" class="primary" id="eDaysSave">チェックした日を ${esc(house)} に保存</button><span class="meta">入力者: ${esc($("#inUser").value||"（上で選んでください）")}</span></div>`;
-  host.querySelector("#eDaysSave").onclick=async()=>{
+    let btn,stt;
+    if(d._bad){stt=`<span style="color:var(--bad)">読めませんでした</span>`;btn=""}
+    else if(!rec){stt=date>=t?`<span class="meta">今日（途中の値）</span>`:"まだ";btn=`<button type="button" class="primary small" data-r="${date}">反映</button>`}
+    else if(same(rec.data,d)){stt=`<b style="color:var(--okc)">✓ 反映済み</b>`;btn=`<button type="button" class="small" data-go="${date}">見る</button>`}
+    else{stt=`<span style="color:var(--bad)">環境確認とちがう値</span>`;btn=`<button type="button" class="small" data-r="${date}">上書き反映</button>`}
+    const dv=d.tDay!=null&&d.tNight!=null?num(d.tDay)-num(d.tNight):null;
+    return `<tr><td>${md(date)}</td><td>${btn}</td><td class="l">${stt}</td>${NCOLS.map(([k,,,dg])=>`<td>${k==="dif"?f(dv,1):d[k]!=null?esc(d[k]):"—"}</td>`).join("")}</tr>`;
+  };
+  const todo=ds.filter(x=>!days[x]._bad&&x<t&&!find("env",x+"_"+house));
+  el.innerHTML=`<h3>${esc(house)} の日報（新しい日が上）</h3><div class="bar" style="margin-bottom:8px">${todo.length?`<button type="button" class="primary" id="nAll">まだの ${todo.length} 日をすべて反映</button>`:""}<span class="meta">「反映」を押すと、その日の値が「環境確認」に入ります。</span></div>
+  <div class="scroll"><table><thead><tr><th>日付</th><th></th><th class="l">環境確認</th>${NCOLS.map(([,l,u])=>`<th>${esc(l)}<br><span class="meta">${esc(u)}</span></th>`).join("")}</tr></thead><tbody>${ds.map(row).join("")}</tbody></table></div>`;
+  const save=async list=>{
     const user=$("#inUser").value;if(!user){toast("入力者を選んでください");$("#inUser").focus();return}
-    const pick=[...host.querySelectorAll("input[data-i]:checked")].map(x=>info[+x.dataset.i]);
-    if(!pick.length){toast("保存する日にチェックを入れてください");return}
     let ok=0;const ng=[];
-    for(const x of pick){
-      const data=Object.assign({},x.d,{memo:x.rec&&x.rec.data.memo||""});
-      try{const r=await api("/api/records",{kind:"env",date:x.date,house,user,data,baseSavedAt:x.rec?x.rec.savedAt:null,force:!!x.rec});if(r&&r.conflict)ng.push(md(x.date));else ok++}catch(e){ng.push(md(x.date)+" "+e.message)}
+    for(const date of list){
+      const rec=find("env",date+"_"+house), data=Object.assign({},days[date],{memo:rec&&rec.data.memo||""});
+      try{const r=await api("/api/records",{kind:"env",date,house,user,data,baseSavedAt:rec?rec.savedAt:null,force:!!rec});if(r&&r.conflict)ng.push(md(date));else ok++}catch(e){ng.push(md(date)+" "+e.message)}
     }
     LS.set("user",user);R=await api("/api/records");restMemo.clear();
-    toast(`${house} の ${ok} 日分を保存しました`+(ng.length?`（保存できなかった日: ${ng.join("、")}）`:""));
-    openEnv($("#inDate").value,house);
+    toast(`${house} の ${ok} 日分を環境確認に反映しました`+(ng.length?`（できなかった日: ${ng.join("、")}）`:""));
+    nippoTable(house);
   };
+  el.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{const date=b.dataset.r;if(find("env",date+"_"+house)&&!confirm(`${md(date)} の環境確認の値を、この日報の値で上書きしますか？`))return;save([date])});
+  el.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>show("env",{date:b.dataset.go,house}));
+  if($("#nAll"))$("#nAll").onclick=()=>save(todo);
 }
 function openEnv(date,house){
   const hs=S.envHouses;house=hs.includes(house)?house:LS.get("eHouse",hs[0]);if(!hs.includes(house))house=hs[0];LS.set("eHouse",house);
   const host=$("#v-env"), rec=find("env",date+"_"+house), d=rec?rec.data:{}, g=x=>getPath(d,x);
   host.innerHTML=headerBlock("環境確認（毎日・号棟ごと）",date,rec?rec.user:LS.get("user",""))+
   `<div class="sub"><div class="tabs" id="eTabs">${hs.map(h=>`<button data-h="${esc(h)}" aria-pressed="${h===house}">${esc(h)}${find("env",date+"_"+h)?" ✓":""}</button>`).join("")}</div><span class="meta">その日の日報の値を入れてください。</span></div>`+
-  `<fieldset><legend>日報の貼り付け（${esc(house)}）</legend><p class="meta" style="margin-top:0">ニッポークラウドの「基準日含む過去7日間のデータ」の表を、見出しから最後の行まで選んでコピーし、ここに貼り付けて「読み取る」を押してください。7日分がまとめて読み取られ、確かめてから一度に保存できます。</p><textarea id="ePaste" rows="5" placeholder="ここに日報を貼り付け"></textarea><div class="bar"><button type="button" class="primary" id="ePasteGo">読み取る</button><button type="button" id="ePasteClear">貼り付けを消す</button></div><div id="ePasteMsg" class="meta"></div></fieldset>`+
+  `<div class="bar" style="margin:-4px 0 12px"><button type="button" id="eNippo">📋 環境日報（ニッポークラウドの表を貼り付けて反映）</button></div>`+
   EGROUPS.map(([gname,its])=>`<fieldset><legend>${esc(house)}　${gname}</legend><div class="row">${its.map(([k,l,u])=>`<label>${gname==="日射"?"日射量":l} (${u})${inp(k,g(k))}</label>`).join("")}${gname==="気温"?`<label>DIF（日中−夜間）<span id="eDif" style="font-size:20px;font-weight:800;color:var(--ink);padding:10px 0"></span></label>`:""}</div></fieldset>`).join("")+
   `<fieldset><legend>メモ</legend><textarea data-p="memo">${esc(g("memo"))}</textarea></fieldset>`+saveBar(rec)+`<div id="eTrend"></div>`;
   cur={kind:"env",key:date+"_"+house,rec,host,extra:()=>({house}),reopen:()=>openEnv($("#inDate").value,house),
     after:()=>{const next=hs.find(h=>h!==house&&!find("env",monday($("#inDate").value)+"_"+h));openEnv($("#inDate").value,next||house);if(next)toast(`保存しました。続けて ${next} を入力できます`)},
     onDate:v=>{if(!v)return;if(!isDirty()||confirm("日付を変えると、その日の記録を開きます。入力中の内容は下書きに残ります。"))openEnv(v,house);else $("#inDate").value=date}};
-  $("#ePasteClear").onclick=()=>{$("#ePaste").value="";$("#ePasteMsg").textContent=""};
-  $("#ePasteGo").onclick=()=>{
-    const days=parseEnvDays($("#ePaste").value,date);
-    if(Object.keys(days).length)return envDaysPreview(days,house);
-    const r=parseEnvPaste($("#ePaste").value,date);
-    const got=EITEMS.filter(it=>r[it.k]!=null);
-    if(!got.length){$("#ePasteMsg").innerHTML=`<span style="color:var(--bad)">数値を読み取れませんでした。表の見出し（平均気温・湿度など）も一緒にコピーしてください。</span>`;return}
-    for(const it of got){const el=host.querySelector(`[data-p="${it.k}"]`);if(el){el.value=r[it.k];el.dispatchEvent(new Event("input",{bubbles:true}))}}
-    const miss=EITEMS.filter(it=>r[it.k]==null);
-    $("#ePasteMsg").innerHTML=`${got.length} 項目を入れました: ${got.map(it=>esc(it.l)+" "+r[it.k]).join("、")}`+(miss.length?`<br>読み取れなかった項目: ${miss.map(it=>esc(it.l)).join("、")}（手で入れてください）`:"")+(r._date&&r._date!==date?`<br><b style="color:var(--bad)">貼り付けた日報の日付は ${md(r._date)} です。上の日付（${md(date)}）と合っているか確かめてください。</b>`:"");
-    cur.recalc&&cur.recalc();
-  };
+  $("#eNippo").onclick=()=>show("nippo",{house});
   $("#eTabs").onclick=e=>{const b=e.target.closest("[data-h]");if(!b)return;if(isDirty()&&!confirm("入力中の内容は下書きに残ります。号棟を切り替えますか？"))return;openEnv($("#inDate").value,b.dataset.h)};
   cur.recalc=()=>{const v=envDif(collect(host));$("#eDif").textContent=v==null?"—":f(v,1)+" ℃"};
   cur.check=()=>{const e=[];host.querySelectorAll("input[inputmode=decimal]").forEach(el=>{const it=EITEMS.find(x=>x.k===el.dataset.p);const x=rangeCheck(el,it.l,it.r);if(x)e.push(x)});return e};
