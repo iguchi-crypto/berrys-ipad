@@ -270,7 +270,7 @@ function mergeSettings(saved){
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2600)}
 // ================= この iPad の中の保存（IndexedDB）。今までのサーバーの代わり =================
 // しくみは今までと同じ: 1回の保存 = 1つの版。上書きせずに版を足し、一番新しい版を表示します。
-const APP_VER="2026.12.17-1";
+const APP_VER="2026.12.18-1";
 const BUILTIN_IMPORTS=[];
 const KINDS={kansui:r=>r.date,ec:r=>r.date+"_"+r.house,growth:r=>"w"+r.week+"_"+r.house,weather:r=>r.date,env:r=>r.date+"_"+r.house,machine:r=>r.date,calib:r=>r.date+"_"+r.lid,chlorine:r=>r.date+"_"+r.lid,fert:r=>"f"+r.lid,recipe:r=>"r"+r.lid,draft:r=>r.dkey};
 const DB={db:null,recs:[],sets:[]};
@@ -411,7 +411,7 @@ function show(v,opt){
   if(v==="weather")openWeather(opt&&opt.date||homeDate());
   if(v==="machine")openMachine(opt&&opt.date||homeDate());
   if(v==="fert")openFert(opt||{});
-  if(v==="env")openEnv(opt&&opt.date||addDays(homeDate(),-7),opt&&opt.house);
+  if(v==="env")openEnv(opt&&opt.date||addDays(homeDate(),-1),opt&&opt.house);
   if(v==="list"){if(!$("#lFrom").value&&!$("#lTo").value){const d=periodDays();$("#lTo").value=today();$("#lFrom").value=addDays(today(),-(d-1))}paintListPeriod();renderList()}
   if(v==="settings")renderSettings();
   scrollTo(0,0);
@@ -523,8 +523,8 @@ function renderHome(){
   items.push({v:"growth",o:{house:gNext?gNext.g.name:gs[0].g.name,week:gNext?undefined:gs[0].r.week},t:"生育調査入力",s:"今週 "+gs.map(x=>`${esc(x.g.name)}${x.r?"✓":""}`).join("・")+(gNext?"　未入力あり":"　入力済み"),done:!gNext});
   const w=find("weather",d);
   items.push({v:"weather",o:{date:d},t:"外気象",s:w?`入力済み (${esc(w.user)})`:"未入力",done:!!w});
-  const em=monday(addDays(d,-7)), eg=S.envHouses.map(h=>({h,r:find("env",em+"_"+h)})), eNext=eg.find(x=>!x.r);
-  items.push({v:"env",o:{date:em,house:eNext?eNext.h:eg[0].h},t:"環境確認",s:`先週 (${isoWeek(em)}週) `+eg.map(x=>`${esc(x.h)}${x.r?"✓":""}`).join("・")+(eNext?"　未入力あり":"　入力済み"),done:!eNext});
+  const em=addDays(d,-1), eg=S.envHouses.map(h=>({h,r:find("env",em+"_"+h)})), eNext=eg.find(x=>!x.r);
+  items.push({v:"env",o:{date:em,house:eNext?eNext.h:eg[0].h},t:"環境確認",s:`前日 (${md(em)}) `+eg.map(x=>`${esc(x.h)}${x.r?"✓":""}`).join("・")+(eNext?"　未入力あり":"　入力済み"),done:!eNext});
   const mr=find("machine",d), mAll=machineItems(), mDone=mAll.filter(x=>mr&&getPath(mr.data,"chk."+x.h+"."+x.c)).length;
   items.push({v:"machine",o:{date:d},t:"機械チェック",s:S.houses.filter(h=>h.checks.length).map(h=>`${esc(h.name)}${h.checks.every(c=>mr&&getPath(mr.data,"chk."+h.name+"."+c))?"✓":""}`).join("・")+(mDone===mAll.length?"　すべてチェック済み":`　あと${mAll.length-mDone}項目`),done:mDone===mAll.length});
   const lastF=ty=>recs("fert").filter(r=>fType(r.data)===ty).sort((a,b)=>b.date.localeCompare(a.date)||String(b.savedAt).localeCompare(String(a.savedAt)))[0];
@@ -896,9 +896,9 @@ const periodDays=()=>{const v=+LS.get("period",14);return PERIODS.some(p=>p[0]==
 const periodLabel=()=>PERIODS.find(p=>p[0]===periodDays())[1];
 const periodBar=(list=PERIODS,cur=periodDays())=>`<div class="sub"><span class="meta">表示する期間</span><div class="tabs period">${list.map(([d,l])=>`<button data-days="${d}" aria-pressed="${d===cur}">${l}</button>`).join("")}</div></div>`;
 function bindPeriod(host,redraw,key="period"){host.querySelectorAll(".period").forEach(t=>t.onclick=e=>{const b=e.target.closest("[data-days]");if(!b)return;LS.set(key,+b.dataset.days);redraw()})}
-// 環境確認は週のデータなので、期間は 1ヶ月(4週)・2ヶ月(9週)・3ヶ月(13週)
-const EPERIODS=[[4,"1ヶ月"],[9,"2ヶ月"],[13,"3ヶ月"]];
-const envWeeks=()=>{const v=+LS.get("envPeriod",4);return EPERIODS.some(p=>p[0]===v)?v:4};
+// 環境確認は毎日のデータ (以前の週平均は月曜日の記録)。期間は 1ヶ月・2ヶ月・3ヶ月
+const EPERIODS=[[31,"1ヶ月"],[61,"2ヶ月"],[92,"3ヶ月"]];
+const envDays=()=>{const v=+LS.get("envDays",31);return EPERIODS.some(p=>p[0]===v)?v:31};
 const inPeriod=(rows,end)=>{const from=addDays(end,-(periodDays()-1));return rows.filter(r=>r.date>=from&&r.date<=end)};
 
 // ================= 外気象 =================
@@ -924,7 +924,7 @@ function weatherTrend(date){
 function dayLen(a,b){if(!a||!b)return"—";const m=t=>{const[h,mm]=t.split(":").map(Number);return h*60+mm};const x=m(b)-m(a);return x>0?`${Math.floor(x/60)}時間${x%60}分`:"—"}
 function weatherTable(rows){return `<table><thead><tr><th>日付</th><th class="l">入力者</th><th>積算日射</th><th>日の出</th><th>日の入り</th><th>日長</th><th>最高</th><th>最低</th><th>平均</th><th class="l">メモ</th></tr></thead><tbody class="click">${rows.map(r=>{const d=r.data;return `<tr data-kind="weather" data-key="${esc(r.key)}"><td>${md(r.date)}</td><td class="l">${esc(r.user)}</td><td>${esc(d.solar??"")}</td><td>${esc(d.sunrise||"")}</td><td>${esc(d.sunset||"")}</td><td>${dayLen(d.sunrise,d.sunset)}</td><td>${esc(d.tmax??"")}</td><td>${esc(d.tmin??"")}</td><td>${esc(d.tavg??"")}</td><td class="memo">${esc(d.memo)}</td></tr>`}).join("")}</tbody></table>`}
 
-// ================= 環境確認 (週ごと・号棟ごと。Numbers「環境データ1号棟／４号棟」) =================
+// ================= 環境確認 (毎日・号棟ごと。ニッポークラウドの日報を貼り付けて入力できる。以前の週平均は Numbers「環境データ1号棟／４号棟」から月曜日に入っている) =================
 const EGROUPS=[["日射",[["solar","日射量","MJ/㎡",2,[0,40]]]],
   ["気温",[["tAvg","日平均","℃",1,[-10,50]],["tDay","日中平均","℃",1,[-10,50]],["tAm","午前","℃",1,[-10,50]],["tPm","午後","℃",1,[-10,50]],["tNight","夜間平均","℃",1,[-10,50]]]],
   ["相対湿度",[["rhDay","日中平均","%",0,[0,100]],["rhNight","夜間平均","%",0,[0,100]]]],
@@ -934,17 +934,76 @@ const EITEMS=EGROUPS.flatMap(([g,its])=>its.map(([k,l,u,d,r])=>({k,l:g==="日射
 const envDif=d=>{const a=num(d.tDay),b=num(d.tNight);return a!=null&&b!=null?a-b:null};
 const envVal=(d,k)=>k==="dif"?envDif(d):num(d[k]);
 const ECOLS=[...EITEMS.slice(0,6),{k:"dif",l:"気温・DIF",u:"℃",d:1},...EITEMS.slice(6)];
+// ---- 日報の貼り付け: 見出し (気温・湿度・飽差・CO2・日射 と 日中・夜間・午前・午後・平均) と数値を組み合わせて読み取る ----
+// 表をコピーした形 (見出しの行の下に数値の行) と、「見出し 数値」が並ぶ形の両方に対応。最高・最低・外気の値は使わない。
+function parseEnvPaste(text,want){
+  text=String(text||"").replace(/[０-９．－，：／]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[ＣC][ＯO][２2]/gi,"CO2").replace(/℃|％|%|g\/㎥|g\/m3|ppm|MJ\/㎡|MJ\/m2/gi,"");
+  const out={},p2=n=>String(n).padStart(2,"0");
+  const dOf=s=>{const m=String(s).match(/(20\d\d)\s*[\/\-年.]\s*(\d{1,2})\s*[\/\-月.]\s*(\d{1,2})/);return m?`${m[1]}-${p2(m[2])}-${p2(m[3])}`:null};
+  const grp=t=>/日射/.test(t)?"solar":/飽差|VPD|HD/i.test(t)?"vpd":/湿度|RH/i.test(t)?"rh":/CO2|二酸化炭素|炭酸/i.test(t)?"co2":/気温|温度|室温/.test(t)?"t":null;
+  const per=t=>/午前/.test(t)?"Am":/午後/.test(t)?"Pm":/夜間|夜|ナイト|night/i.test(t)?"Night":/日中|昼|デイ|day/i.test(t)?"Day":/平均|24/.test(t)?"Avg":null;
+  const bad=t=>/最高|最低|最大|最小|外気|屋外|積算時間|日時|時刻/.test(t);
+  const key=(g,p)=>g==="solar"?"solar":g==="co2"?(p==="Night"?null:"co2"):g==="t"?(p?"t"+p:"tAvg"):(g==="rh"||g==="vpd")&&(p==="Day"||p==="Night")?g+p:null;
+  const isNum=c=>/^[-+]?\d+(\.\d+)?$/.test(String(c).replace(/,/g,"").trim());
+  const set=(k,v)=>{if(k&&out[k]==null&&v!=null&&isFinite(v))out[k]=+v};
+  const raw=text.split(/\r?\n/).filter(l=>l.trim()).map(l=>/\t/.test(l)?l.split("\t").map(c=>c.trim()):l.trim().split(/\s+/));
+  const hasNum=l=>l.some(c=>c&&isNum(c));
+  for(const l of raw)for(const c of l){const d=dOf(c);if(d&&!out._date)out._date=d}
+  // 1) 表の形: 見出しの行 (数値なし) の下に数値の行。タブ区切りなら列の位置で合わせる (上の段の見出しは右へ引き継ぐ)
+  const cand=raw.map((l,i)=>i).filter(i=>i>0&&hasNum(raw[i])&&!hasNum(raw[i-1])&&!raw[i].some(c=>c&&!isNum(c)&&!dOf(c)&&(grp(c)||per(c))));
+  const vi=cand.find(i=>raw[i].some(x=>dOf(x)===want))??cand[0];
+  if(vi!=null){
+    const row=raw[vi], bot=raw[vi-1], top=vi>1&&!hasNum(raw[vi-2])?raw[vi-2]:[];
+    const d=row.map(dOf).find(Boolean);if(d)out._date=d;
+    let tg=null;
+    const n=Math.max(row.length,bot.length,top.length);
+    for(let i=0;i<n;i++){
+      const t=top[i]||"",b=bot[i]||"",v=row[i]||"";
+      if(t)tg=bad(t)?"x":grp(t);
+      if(!v||!isNum(v)||bad(b))continue;
+      const g=grp(b)||(top.length?tg:null);if(!g||g==="x")continue;
+      set(key(g,per(b)||(grp(b)?null:per(t))),parseFloat(v.replace(/,/g,"")));
+    }
+  }
+  // 2) 「見出し 数値」の並び (同じ行、または「気温」だけの行の下に「日中 18.4 夜間 8.2」)
+  let ctx=null;
+  for(const l of raw){
+    const cells=l.filter(c=>c);
+    if(!hasNum(cells)){if(cells.length===1&&grp(cells[0]))ctx=grp(cells[0]);continue}
+    let g=null,lab="";
+    for(const c of cells){
+      if(isNum(c)){
+        if(lab&&!bad(lab))set(key(grp(lab)||g||ctx,per(lab)),parseFloat(c.replace(/,/g,"")));
+        lab="";continue;
+      }
+      if(dOf(c))continue;
+      if(grp(c))g=grp(c);
+      lab=lab&&!(per(lab)&&per(c))?lab+c:c;
+    }
+  }
+  return out;
+}
 function openEnv(date,house){
-  date=monday(date);
   const hs=S.envHouses;house=hs.includes(house)?house:LS.get("eHouse",hs[0]);if(!hs.includes(house))house=hs[0];LS.set("eHouse",house);
   const host=$("#v-env"), rec=find("env",date+"_"+house), d=rec?rec.data:{}, g=x=>getPath(d,x);
-  host.innerHTML=headerBlock("環境確認（週1回・号棟ごと）",date,rec?rec.user:LS.get("user",""),`<label>週<span id="eWeek" style="font-size:20px;font-weight:800;color:var(--ink);padding:10px 0">${isoWeek(date)}週（${md(date)}〜${md(addDays(date,6))}）</span></label>`)+
-  `<div class="sub"><div class="tabs" id="eTabs">${hs.map(h=>`<button data-h="${esc(h)}" aria-pressed="${h===house}">${esc(h)}${find("env",date+"_"+h)?" ✓":""}</button>`).join("")}</div><span class="meta">日付はその週の月曜日になります。週の平均値（ハウスナビの週報）を入れてください。</span></div>`+
+  host.innerHTML=headerBlock("環境確認（毎日・号棟ごと）",date,rec?rec.user:LS.get("user",""))+
+  `<div class="sub"><div class="tabs" id="eTabs">${hs.map(h=>`<button data-h="${esc(h)}" aria-pressed="${h===house}">${esc(h)}${find("env",date+"_"+h)?" ✓":""}</button>`).join("")}</div><span class="meta">その日の日報の値を入れてください。</span></div>`+
+  `<fieldset><legend>日報の貼り付け（${esc(house)}）</legend><p class="meta" style="margin-top:0">ニッポークラウドの日報の表を選んでコピーし、ここに貼り付けて「欄に入れる」を押すと、下の欄に数値が入ります。入った値を確かめてから保存してください。</p><textarea id="ePaste" rows="5" placeholder="ここに日報を貼り付け"></textarea><div class="bar"><button type="button" class="primary" id="ePasteGo">欄に入れる</button><button type="button" id="ePasteClear">貼り付けを消す</button></div><div id="ePasteMsg" class="meta"></div></fieldset>`+
   EGROUPS.map(([gname,its])=>`<fieldset><legend>${esc(house)}　${gname}</legend><div class="row">${its.map(([k,l,u])=>`<label>${gname==="日射"?"日射量":l} (${u})${inp(k,g(k))}</label>`).join("")}${gname==="気温"?`<label>DIF（日中−夜間）<span id="eDif" style="font-size:20px;font-weight:800;color:var(--ink);padding:10px 0"></span></label>`:""}</div></fieldset>`).join("")+
   `<fieldset><legend>メモ</legend><textarea data-p="memo">${esc(g("memo"))}</textarea></fieldset>`+saveBar(rec)+`<div id="eTrend"></div>`;
   cur={kind:"env",key:date+"_"+house,rec,host,extra:()=>({house}),reopen:()=>openEnv($("#inDate").value,house),
     after:()=>{const next=hs.find(h=>h!==house&&!find("env",monday($("#inDate").value)+"_"+h));openEnv($("#inDate").value,next||house);if(next)toast(`保存しました。続けて ${next} を入力できます`)},
-    onDate:v=>{if(!v)return;if(!isDirty()||confirm("日付を変えると、その週の記録を開きます。入力中の内容は下書きに残ります。"))openEnv(v,house);else $("#inDate").value=date}};
+    onDate:v=>{if(!v)return;if(!isDirty()||confirm("日付を変えると、その日の記録を開きます。入力中の内容は下書きに残ります。"))openEnv(v,house);else $("#inDate").value=date}};
+  $("#ePasteClear").onclick=()=>{$("#ePaste").value="";$("#ePasteMsg").textContent=""};
+  $("#ePasteGo").onclick=()=>{
+    const r=parseEnvPaste($("#ePaste").value,date);
+    const got=EITEMS.filter(it=>r[it.k]!=null);
+    if(!got.length){$("#ePasteMsg").innerHTML=`<span style="color:var(--bad)">数値を読み取れませんでした。表の見出し（平均気温・湿度など）も一緒にコピーしてください。</span>`;return}
+    for(const it of got){const el=host.querySelector(`[data-p="${it.k}"]`);if(el){el.value=r[it.k];el.dispatchEvent(new Event("input",{bubbles:true}))}}
+    const miss=EITEMS.filter(it=>r[it.k]==null);
+    $("#ePasteMsg").innerHTML=`${got.length} 項目を入れました: ${got.map(it=>esc(it.l)+" "+r[it.k]).join("、")}`+(miss.length?`<br>読み取れなかった項目: ${miss.map(it=>esc(it.l)).join("、")}（手で入れてください）`:"")+(r._date&&r._date!==date?`<br><b style="color:var(--bad)">貼り付けた日報の日付は ${md(r._date)} です。上の日付（${md(date)}）と合っているか確かめてください。</b>`:"");
+    cur.recalc&&cur.recalc();
+  };
   $("#eTabs").onclick=e=>{const b=e.target.closest("[data-h]");if(!b)return;if(isDirty()&&!confirm("入力中の内容は下書きに残ります。号棟を切り替えますか？"))return;openEnv($("#inDate").value,b.dataset.h)};
   cur.recalc=()=>{const v=envDif(collect(host));$("#eDif").textContent=v==null?"—":f(v,1)+" ℃"};
   cur.check=()=>{const e=[];host.querySelectorAll("input[inputmode=decimal]").forEach(el=>{const it=EITEMS.find(x=>x.k===el.dataset.p);const x=rangeCheck(el,it.l,it.r);if(x)e.push(x)});return e};
@@ -954,16 +1013,16 @@ function openEnv(date,house){
 // 開いている週を最後に、選んだ週数ぶんを表示する
 function envTrend(date,house){
   const el=$("#eTrend");if(!el)return;
-  const n=envWeeks(), from=addDays(date,-7*(n-1));
+  const n=envDays(), from=addDays(date,-(n-1));
   const rows=recs("env").filter(r=>r.date>=from&&r.date<=date);
-  const weeks=[...new Set(rows.map(r=>r.date))].sort();
-  el.innerHTML=`<h3>1号棟・4号棟の比較（${isoWeek(from)}週〜${isoWeek(date)}週・${EPERIODS.find(p=>p[0]===n)[1]}）</h3>${periodBar(EPERIODS,n)}`+
-    (rows.length?(weeks.length>=2?envCharts(rows).replace(/^<h3>[^<]*<\/h3>/,""):"")+`<div class="scroll">${envCompare(rows,weeks)}</div><h3>${esc(house)} の記録</h3><div class="scroll">${envTable(rows.filter(r=>r.house===house))}</div>`:`<div class="empty">この期間の記録はありません</div>`);
-  bindRows(el);bindPeriod(el,()=>envTrend(date,house),"envPeriod");
+  const days=[...new Set(rows.map(r=>r.date))].sort();
+  el.innerHTML=`<h3>${S.envHouses.map(esc).join("・")}の比較（${md(from)}〜${md(date)}・${EPERIODS.find(p=>p[0]===n)[1]}）</h3>${periodBar(EPERIODS,n)}`+
+    (rows.length?(days.length>=2?envCharts(rows).replace(/^<h3>[^<]*<\/h3>/,""):"")+`<h3>直近7日の比較</h3><div class="scroll">${envCompare(rows,days.slice(-7))}</div><h3>${esc(house)} の記録</h3><div class="scroll">${envTable(rows.filter(r=>r.house===house))}</div>`:`<div class="empty">この期間の記録はありません</div>`);
+  bindRows(el);bindPeriod(el,()=>envTrend(date,house),"envDays");
 }
 function envCompare(rows,weeks){
   const hs=S.envHouses, by=(w,h)=>rows.find(r=>r.date===w&&r.house===h), diff=hs.length===2;
-  const head=`<tr><th rowspan="2">項目</th><th rowspan="2" class="l">単位</th>${weeks.slice().reverse().map(w=>`<th colspan="${hs.length+(diff?1:0)}">${isoWeek(w)}週（${md(w)}〜）</th>`).join("")}</tr><tr>${weeks.map(()=>hs.map(h=>`<th>${esc(h)}</th>`).join("")+(diff?`<th>差<br><span class="meta">${esc(hs[0])}−${esc(hs[1])}</span></th>`:"")).join("")}</tr>`;
+  const head=`<tr><th rowspan="2">項目</th><th rowspan="2" class="l">単位</th>${weeks.slice().reverse().map(w=>`<th colspan="${hs.length+(diff?1:0)}">${md(w)}</th>`).join("")}</tr><tr>${weeks.map(()=>hs.map(h=>`<th>${esc(h)}</th>`).join("")+(diff?`<th>差<br><span class="meta">${esc(hs[0])}−${esc(hs[1])}</span></th>`:"")).join("")}</tr>`;
   const body=ECOLS.map(it=>`<tr><td>${esc(it.l)}</td><td class="l meta">${esc(it.u)}</td>${weeks.slice().reverse().map(w=>{const v=hs.map(h=>{const r=by(w,h);return r?envVal(r.data,it.k):null});return v.map(x=>`<td>${f(x,it.d)}</td>`).join("")+(diff?`<td class="meta">${v[0]!=null&&v[1]!=null?(v[0]-v[1]>0?"+":"")+f(v[0]-v[1],it.d):"—"}</td>`:"")}).join("")}</tr>`).join("");
   return `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
 }
@@ -974,12 +1033,12 @@ function envCharts(all){
   const cs=S.envHouses.map((h,i)=>({h,c:`var(--c${i%3+1})`}));
   const ser=k=>cs.map(x=>({name:x.h,c:x.c,v:r=>r.by[x.h]?envVal(r.by[x.h],k):null}));
   const fits={tAvg:5,tDay:5,tAm:5,tPm:5,tNight:5,rhDay:5,rhNight:5,co2:20};
-  return `<h3>推移グラフ（${cs.map(x=>esc(x.h)).join("・")}）</h3><div class="glegend">${cs.map(x=>`<span><i style="background:${x.c}"></i>${esc(x.h)}</span>`).join("")}<span class="meta">グラフに触れると、その週の値が出ます（横軸は週の月曜日）</span></div><div class="gcharts">${ECOLS.map((it,i)=>dateChart("ev"+i,it.l,it.u,rows,ser(it.k),it.d,undefined,fits[it.k])).join("")}</div>`;
+  return `<h3>推移グラフ（${cs.map(x=>esc(x.h)).join("・")}）</h3><div class="glegend">${cs.map(x=>`<span><i style="background:${x.c}"></i>${esc(x.h)}</span>`).join("")}<span class="meta">グラフに触れると、その日の値が出ます（12/7 までは週の平均を月曜日に表示）</span></div><div class="gcharts">${ECOLS.map((it,i)=>dateChart("ev"+i,it.l,it.u,rows,ser(it.k),it.d,undefined,fits[it.k])).join("")}</div>`;
 }
 function envTable(rows){
   rows=rows.slice().sort((a,b)=>b.date.localeCompare(a.date));
   if(!rows.length)return `<div class="empty">まだ記録がありません</div>`;
-  return `<table><thead><tr><th>週</th><th>月曜日</th><th class="l">号棟</th>${ECOLS.map(it=>`<th>${esc(it.l)}<br><span class="meta">${esc(it.u)}</span></th>`).join("")}<th class="l">入力者</th><th class="l">メモ</th></tr></thead><tbody class="click">${rows.map(r=>`<tr data-kind="env" data-key="${esc(r.key)}"><td>${isoWeek(r.date)}週</td><td>${md(r.date)}</td><td class="l">${esc(r.house)}</td>${ECOLS.map(it=>`<td>${f(envVal(r.data,it.k),it.d)}</td>`).join("")}<td class="l">${esc(r.user)}</td><td class="memo">${esc(r.data.memo)}</td></tr>`).join("")}</tbody></table>`;
+  return `<table><thead><tr><th>日付</th><th class="l">号棟</th>${ECOLS.map(it=>`<th>${esc(it.l)}<br><span class="meta">${esc(it.u)}</span></th>`).join("")}<th class="l">入力者</th><th class="l">メモ</th></tr></thead><tbody class="click">${rows.map(r=>`<tr data-kind="env" data-key="${esc(r.key)}"><td>${md(r.date)}</td><td class="l">${esc(r.house)}</td>${ECOLS.map(it=>`<td>${f(envVal(r.data,it.k),it.d)}</td>`).join("")}<td class="l">${esc(r.user)}</td><td class="memo">${esc(r.data.memo)}</td></tr>`).join("")}</tbody></table>`;
 }
 
 // ================= 機械チェック (1日1回・全号棟。チェック項目は「設定」の号棟の表で変更) =================
@@ -1234,7 +1293,7 @@ $("#btnCsv").onclick=()=>{
     downloadCSV(`機械チェック_${stamp}.csv`,["日付","入力者",...its.map(x=>x.h+" "+x.c),"メモ"],rows.map(r=>[r.date,r.user,...its.map(x=>getPath(r.data,"chk."+x.h+"."+x.c)?"✓":""),r.data.memo||""]));
   }else if(listKind==="env"){
     const rr=listHouse==="すべて"?rows:rows.filter(r=>r.house===listHouse);
-    downloadCSV(`環境確認_${listHouse}_${stamp}.csv`,["週","月曜日","号棟",...ECOLS.map(it=>`${it.l}(${it.u})`),"入力者","メモ"],rr.map(r=>[isoWeek(r.date),r.date,r.house,...ECOLS.map(it=>{const v=envVal(r.data,it.k);return v==null?"":+v.toFixed(2)}),r.user,r.data.memo||""]));
+    downloadCSV(`環境確認_${listHouse}_${stamp}.csv`,["日付","号棟",...ECOLS.map(it=>`${it.l}(${it.u})`),"入力者","メモ"],rr.map(r=>[r.date,r.house,...ECOLS.map(it=>{const v=envVal(r.data,it.k);return v==null?"":+v.toFixed(2)}),r.user,r.data.memo||""]));
   }else if(listKind==="weather"){
     downloadCSV(`外気象_${stamp}.csv`,["日付","入力者","積算日射量","日の出","日の入り","日長","最高気温","最低気温","平均気温","メモ"],rows.map(r=>{const d=r.data;return [r.date,r.user,d.solar,d.sunrise,d.sunset,dayLen(d.sunrise,d.sunset),d.tmax,d.tmin,d.tavg,d.memo]}));
   }else{
