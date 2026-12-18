@@ -270,7 +270,7 @@ function mergeSettings(saved){
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2600)}
 // ================= この iPad の中の保存（IndexedDB）。今までのサーバーの代わり =================
 // しくみは今までと同じ: 1回の保存 = 1つの版。上書きせずに版を足し、一番新しい版を表示します。
-const APP_VER="2026.12.18-1";
+const APP_VER="2026.12.18-2";
 const BUILTIN_IMPORTS=[];
 const KINDS={kansui:r=>r.date,ec:r=>r.date+"_"+r.house,growth:r=>"w"+r.week+"_"+r.house,weather:r=>r.date,env:r=>r.date+"_"+r.house,machine:r=>r.date,calib:r=>r.date+"_"+r.lid,chlorine:r=>r.date+"_"+r.lid,fert:r=>"f"+r.lid,recipe:r=>"r"+r.lid,draft:r=>r.dkey};
 const DB={db:null,recs:[],sets:[]};
@@ -983,12 +983,84 @@ function parseEnvPaste(text,want){
   }
   return out;
 }
+// ---- ニッポークラウドの日報の表 (「基準日含む過去7日間のデータ」) を何日分もまとめて読み取る ----
+// 列: 日射量・気温(日平均/日中平均/午前/午後/夜間平均/DIF)・相対湿度(日中/夜間)・飽差(日中/夜間)・CO2 日中平均。見出しが読めないときはこの順番とみなす。
+const ENV_FIXED=["solar","tAvg","tDay","tAm","tPm","tNight","dif","rhDay","rhNight","vpdDay","vpdNight","co2"];
+function parseEnvDays(text,base){
+  text=String(text||"").replace(/[０-９．－，：／]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[ＣC][ＯO][２2]/gi,"CO2");
+  const p2=n=>String(n).padStart(2,"0"), isNum=c=>/^[-+]?\d+(\.\d+)?$/.test(String(c).trim());
+  const full=text.match(/(20\d\d)\s*[\/\-年.]\s*(\d{1,2})\s*[\/\-月.]\s*(\d{1,2})/);
+  const by=full?+full[1]:+base.slice(0,4), bm=full?+full[2]:+base.slice(5,7);
+  const dOf=c=>{c=String(c).trim();let m=c.match(/^(20\d\d)[\/\-.](\d{1,2})[\/\-.](\d{1,2})/);if(m)return `${m[1]}-${p2(m[2])}-${p2(m[3])}`;m=c.match(/^(\d{1,2})\/(\d{1,2})(\s*\(.\))?$/);if(!m)return null;const mo=+m[1];return `${mo>bm+1?by-1:mo<bm-10?by+1:by}-${p2(mo)}-${p2(m[2])}`};
+  const grp=t=>/DIF/i.test(t)?"dif":/日射/.test(t)?"solar":/飽差/.test(t)?"vpd":/湿度/.test(t)?"rh":/CO2/i.test(t)?"co2":/気温|温度/.test(t)?"t":null;
+  const per=t=>/午前/.test(t)?"Am":/午後/.test(t)?"Pm":/夜間/.test(t)?"Night":/日中/.test(t)?"Day":/平均/.test(t)?"Avg":null;
+  const key=t=>{const g=grp(t),p=per(t);return g==="dif"?"dif":g==="solar"?"solar":g==="co2"?"co2":g==="t"?(p?"t"+p:null):(g==="rh"||g==="vpd")&&(p==="Day"||p==="Night")?g+p:null};
+  const tab=/\t/.test(text);
+  const out={};
+  if(tab){
+    const lines=text.split(/\r?\n/).map(l=>l.split("\t").map(c=>c.trim()));
+    // 見出しの行 (改行入りの見出しは前後の行をつなげて読む)
+    let cols=null;
+    const hl=lines.filter(l=>!l.some(dOf)).map(l=>l.filter(c=>c&&key(c)).map(key));
+    const best=hl.sort((a,b)=>b.length-a.length)[0]||[];
+    if(best.length>=8&&new Set(best).size===best.length)cols=best;
+    cols=cols||ENV_FIXED;
+    for(const l of lines){
+      const di=l.findIndex(dOf);if(di<0)continue;
+      const date=dOf(l[di]), vals=l.slice(di+1);
+      if(!vals.some(isNum))continue;
+      const d={};
+      cols.forEach((k,i)=>{const v=vals[i];if(v!=null&&isNum(v)&&k!=="dif")d[k]=String(+v)});
+      out[date]=d;
+    }
+  }else{
+    // タブがない (1つずつ改行・空白で並ぶ) ときは、日付のあとに12個そろっている行だけ読む
+    const tk=text.split(/\s+/).filter(Boolean);
+    for(let i=0;i<tk.length;i++){
+      const date=dOf(tk[i]);if(!date)continue;
+      const vals=[];let j=i+1;
+      while(j<tk.length&&!dOf(tk[j])&&!/週$/.test(tk[j])&&isNum(tk[j]))vals.push(tk[j++]);
+      if(vals.length===ENV_FIXED.length){const d={};ENV_FIXED.forEach((k,n)=>{if(k!=="dif")d[k]=String(+vals[n])});out[date]=d}
+      else if(vals.length)out[date]={_bad:vals.length};
+    }
+  }
+  return out;
+}
+// 貼り付けた何日分かを表で見せ、選んだ日をまとめて保存する
+function envDaysPreview(days,house){
+  const host=$("#ePasteMsg"), t=today();
+  const ds=Object.keys(days).sort();
+  const same=(a,b)=>EITEMS.every(it=>(num(a[it.k])??null)===(num(b[it.k])??null));
+  const info=ds.map(date=>{
+    const d=days[date], rec=find("env",date+"_"+house);
+    if(d._bad)return {date,bad:true,st:`<span style="color:var(--bad)">読めませんでした（空欄のある日はタブ区切りでコピーしてください）</span>`,on:false};
+    const n=EITEMS.filter(it=>d[it.k]!=null).length;
+    if(!rec)return {date,d,rec,st:date>=t?"新しい記録（今日の分は途中の値です）":"新しい記録",on:date<t};
+    if(same(rec.data,d))return {date,d,rec,st:"入力済み（同じ値）",on:false};
+    return {date,d,rec,st:`<b style="color:var(--bad)">入力済み・値がちがう（保存すると上書き）</b>`,on:false};
+  });
+  host.innerHTML=`<h3 style="margin:12px 0 6px">${esc(house)} の日報 ${ds.length} 日分を読み取りました</h3><div class="scroll"><table><thead><tr><th>保存</th><th>日付</th><th class="l">状態</th>${EITEMS.map(it=>`<th>${esc(it.l)}<br><span class="meta">${esc(it.u)}</span></th>`).join("")}</tr></thead><tbody>${info.map((x,i)=>`<tr><td>${x.bad?"":`<input type="checkbox" data-i="${i}" ${x.on?"checked":""} style="width:26px;height:26px">`}</td><td>${md(x.date)}</td><td class="l">${x.st}</td>${EITEMS.map(it=>`<td>${x.d&&x.d[it.k]!=null?esc(x.d[it.k]):"—"}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+  <div class="bar" style="margin-top:10px"><button type="button" class="primary" id="eDaysSave">チェックした日を ${esc(house)} に保存</button><span class="meta">入力者: ${esc($("#inUser").value||"（上で選んでください）")}</span></div>`;
+  host.querySelector("#eDaysSave").onclick=async()=>{
+    const user=$("#inUser").value;if(!user){toast("入力者を選んでください");$("#inUser").focus();return}
+    const pick=[...host.querySelectorAll("input[data-i]:checked")].map(x=>info[+x.dataset.i]);
+    if(!pick.length){toast("保存する日にチェックを入れてください");return}
+    let ok=0;const ng=[];
+    for(const x of pick){
+      const data=Object.assign({},x.d,{memo:x.rec&&x.rec.data.memo||""});
+      try{const r=await api("/api/records",{kind:"env",date:x.date,house,user,data,baseSavedAt:x.rec?x.rec.savedAt:null,force:!!x.rec});if(r&&r.conflict)ng.push(md(x.date));else ok++}catch(e){ng.push(md(x.date)+" "+e.message)}
+    }
+    LS.set("user",user);R=await api("/api/records");restMemo.clear();
+    toast(`${house} の ${ok} 日分を保存しました`+(ng.length?`（保存できなかった日: ${ng.join("、")}）`:""));
+    openEnv($("#inDate").value,house);
+  };
+}
 function openEnv(date,house){
   const hs=S.envHouses;house=hs.includes(house)?house:LS.get("eHouse",hs[0]);if(!hs.includes(house))house=hs[0];LS.set("eHouse",house);
   const host=$("#v-env"), rec=find("env",date+"_"+house), d=rec?rec.data:{}, g=x=>getPath(d,x);
   host.innerHTML=headerBlock("環境確認（毎日・号棟ごと）",date,rec?rec.user:LS.get("user",""))+
   `<div class="sub"><div class="tabs" id="eTabs">${hs.map(h=>`<button data-h="${esc(h)}" aria-pressed="${h===house}">${esc(h)}${find("env",date+"_"+h)?" ✓":""}</button>`).join("")}</div><span class="meta">その日の日報の値を入れてください。</span></div>`+
-  `<fieldset><legend>日報の貼り付け（${esc(house)}）</legend><p class="meta" style="margin-top:0">ニッポークラウドの日報の表を選んでコピーし、ここに貼り付けて「欄に入れる」を押すと、下の欄に数値が入ります。入った値を確かめてから保存してください。</p><textarea id="ePaste" rows="5" placeholder="ここに日報を貼り付け"></textarea><div class="bar"><button type="button" class="primary" id="ePasteGo">欄に入れる</button><button type="button" id="ePasteClear">貼り付けを消す</button></div><div id="ePasteMsg" class="meta"></div></fieldset>`+
+  `<fieldset><legend>日報の貼り付け（${esc(house)}）</legend><p class="meta" style="margin-top:0">ニッポークラウドの「基準日含む過去7日間のデータ」の表を、見出しから最後の行まで選んでコピーし、ここに貼り付けて「読み取る」を押してください。7日分がまとめて読み取られ、確かめてから一度に保存できます。</p><textarea id="ePaste" rows="5" placeholder="ここに日報を貼り付け"></textarea><div class="bar"><button type="button" class="primary" id="ePasteGo">読み取る</button><button type="button" id="ePasteClear">貼り付けを消す</button></div><div id="ePasteMsg" class="meta"></div></fieldset>`+
   EGROUPS.map(([gname,its])=>`<fieldset><legend>${esc(house)}　${gname}</legend><div class="row">${its.map(([k,l,u])=>`<label>${gname==="日射"?"日射量":l} (${u})${inp(k,g(k))}</label>`).join("")}${gname==="気温"?`<label>DIF（日中−夜間）<span id="eDif" style="font-size:20px;font-weight:800;color:var(--ink);padding:10px 0"></span></label>`:""}</div></fieldset>`).join("")+
   `<fieldset><legend>メモ</legend><textarea data-p="memo">${esc(g("memo"))}</textarea></fieldset>`+saveBar(rec)+`<div id="eTrend"></div>`;
   cur={kind:"env",key:date+"_"+house,rec,host,extra:()=>({house}),reopen:()=>openEnv($("#inDate").value,house),
@@ -996,6 +1068,8 @@ function openEnv(date,house){
     onDate:v=>{if(!v)return;if(!isDirty()||confirm("日付を変えると、その日の記録を開きます。入力中の内容は下書きに残ります。"))openEnv(v,house);else $("#inDate").value=date}};
   $("#ePasteClear").onclick=()=>{$("#ePaste").value="";$("#ePasteMsg").textContent=""};
   $("#ePasteGo").onclick=()=>{
+    const days=parseEnvDays($("#ePaste").value,date);
+    if(Object.keys(days).length)return envDaysPreview(days,house);
     const r=parseEnvPaste($("#ePaste").value,date);
     const got=EITEMS.filter(it=>r[it.k]!=null);
     if(!got.length){$("#ePasteMsg").innerHTML=`<span style="color:var(--bad)">数値を読み取れませんでした。表の見出し（平均気温・湿度など）も一緒にコピーしてください。</span>`;return}
