@@ -90,6 +90,7 @@ table.in th:first-child,table.in td:first-child{position:sticky;left:0;backgroun
 .todo button.done{border-color:var(--okc)}
 .todo button.free{border-color:var(--line)}
 .todo button.need{border:2px solid #c62828}
+.ukst{display:flex;gap:28px;flex-wrap:wrap;margin:2px 0 12px}.ukst>div{display:grid;gap:2px}.ukst b{font-size:22px}
 .todo button.pre{border:2px solid #e0a100}
 .todo .band{display:flex;align-items:center;justify-content:center;height:1cm;margin:-20px -22px 4px;border-radius:12px 12px 0 0;color:#fff;font-size:18px;font-weight:800;letter-spacing:.1em}
 .todo .need .band{background:#c62828;animation:blink 1s steps(1,end) infinite}
@@ -155,6 +156,7 @@ body.off #offline{display:block}
     <button data-v="weather">外気象</button>
     <button data-v="env">環境確認</button>
     <button data-v="machine">機械チェック</button>
+    <button data-v="upkeep">校正・タブレット</button>
     <button data-v="fert">肥料の作成</button>
     <button data-v="list">記録一覧</button>
     <button data-v="settings">設定</button>
@@ -178,6 +180,7 @@ body.off #offline{display:block}
   <section id="v-weather" hidden></section>
   <section id="v-env" hidden></section>
   <section id="v-machine" hidden></section>
+  <section id="v-upkeep" hidden></section>
   <section id="v-fert" hidden></section>
   <section id="v-list" hidden>
     <h2>記録一覧</h2>
@@ -270,7 +273,7 @@ function mergeSettings(saved){
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2600)}
 // ================= この iPad の中の保存（IndexedDB）。今までのサーバーの代わり =================
 // しくみは今までと同じ: 1回の保存 = 1つの版。上書きせずに版を足し、一番新しい版を表示します。
-const APP_VER="2026.12.18-4";
+const APP_VER="2026.12.18-5";
 const BUILTIN_IMPORTS=[];
 const KINDS={kansui:r=>r.date,ec:r=>r.date+"_"+r.house,growth:r=>"w"+r.week+"_"+r.house,weather:r=>r.date,env:r=>r.date+"_"+r.house,machine:r=>r.date,calib:r=>r.date+"_"+r.lid,chlorine:r=>r.date+"_"+r.lid,fert:r=>"f"+r.lid,recipe:r=>"r"+r.lid,draft:r=>r.dkey};
 const DB={db:null,recs:[],sets:[]};
@@ -399,9 +402,9 @@ function show(v,opt){
   if(cur&&isDirty()&&v!==view&&!confirm("入力中の内容は下書きとしてこの端末に残ります。移動しますか？"))return;
   if(view==="settings"&&v!=="settings"&&settingsDirty()&&!confirm("設定に保存していない変更があります。保存せずに移動しますか？（変更は消えます）"))return;
   view=v;
-  for(const s of ["home","kansui","ec","growth","weather","env","machine","fert","list","settings"])$("#v-"+s).hidden=s!==v;
+  for(const s of ["home","kansui","ec","growth","weather","env","machine","upkeep","fert","list","settings"])$("#v-"+s).hidden=s!==v;
   // 入力画面は1つだけ残す（同じ id の入力欄が2つあると、隠れた方を読んでしまうため）
-  for(const s of ["kansui","ec","growth","weather","env","machine","fert"])if(s!==v)$("#v-"+s).innerHTML="";
+  for(const s of ["kansui","ec","growth","weather","env","machine","upkeep","fert"])if(s!==v)$("#v-"+s).innerHTML="";
   $$("#nav button").forEach(b=>b.setAttribute("aria-current",b.dataset.v===v));
   cur=null;
   if(v==="home")renderHome();
@@ -409,6 +412,7 @@ function show(v,opt){
   if(v==="ec")openEC(opt&&opt.date||homeDate(),opt&&opt.house);
   if(v==="growth")openGrowth(opt&&opt.house,opt&&opt.week);
   if(v==="weather")openWeather(opt&&opt.date||homeDate());
+  if(v==="upkeep")openUpkeep();
   if(v==="machine")openMachine(opt&&opt.date||homeDate());
   if(v==="fert")openFert(opt||{});
   if(v==="env")openEnv(opt&&opt.date||addDays(homeDate(),-1),opt&&opt.house);
@@ -527,11 +531,13 @@ function renderHome(){
   items.push({v:"env",o:{date:em,house:eNext?eNext.h:eg[0].h},t:"環境確認",s:`前日 (${md(em)}) `+eg.map(x=>`${esc(x.h)}${x.r?"✓":""}`).join("・")+(eNext?"　未入力あり":"　入力済み"),done:!eNext});
   const mr=find("machine",d), mAll=machineItems(), mDone=mAll.filter(x=>mr&&getPath(mr.data,"chk."+x.h+"."+x.c)).length;
   items.push({v:"machine",o:{date:d},t:"機械チェック",s:S.houses.filter(h=>h.checks.length).map(h=>`${esc(h.name)}${h.checks.every(c=>mr&&getPath(mr.data,"chk."+h.name+"."+c))?"✓":""}`).join("・")+(mDone===mAll.length?"　すべてチェック済み":`　あと${mAll.length-mDone}項目`),done:mDone===mAll.length});
+  const up=upkeepStatus(), upDue=up.filter(x=>x.left<=0);
+  items.push({v:"upkeep",o:{},t:"校正・タブレット",s:up.map(x=>`${esc(x.short)} ${x.last?`${md(x.last.date)}`:"記録なし"}${x.left<=0?`　<b>${x.last?(x.left<0?`${-x.left}日過ぎ`:"今日が期限"):"要記録"}</b>`:`　あと${x.left}日`}`).join("<br>"),done:!upDue.length,band:"時期です"});
   const lastF=ty=>recs("fert").filter(r=>fType(r.data)===ty).sort((a,b)=>b.date.localeCompare(a.date)||String(b.savedAt).localeCompare(String(a.savedAt)))[0];
   const fd=R.find(r=>r.kind==="draft"&&(r.dkey.startsWith("fert|")||r.dkey.startsWith("recipe|")));
   items.push({v:"fert",o:fd?(fd.dkey.startsWith("fert|")?{lid:fd.dkey.slice(6)}:{rid:fd.dkey.slice(8)}):{mode:LS.get("fMode","ab")},t:"肥料の作成",s:["ab","acid"].map(ty=>{const l=lastF(ty);return `${FTYPE[ty].t} 前回 ${l?md(l.date)+" "+esc(l.data.name||""):"なし"}`}).join("<br>"),free:true});
   const pre={fert:!!fd,machine:hasDraft("machine",k=>k===d),kansui:hasDraft("kansui",k=>k===d),ec:hasDraft("ec",k=>k.startsWith(d+"_")),growth:hasDraft("growth",()=>true),weather:hasDraft("weather",k=>k===d),env:hasDraft("env",k=>k.startsWith(em+"_"))};
-  $("#todo").innerHTML=items.map((x,i)=>`<button data-i="${i}" class="${pre[x.v]?"pre":x.free?"free":x.done?"done":"need"}">${pre[x.v]?'<span class="band">仮登録中</span>':x.done||x.free?"":'<span class="band">未入力</span>'}<b>${x.t}</b><span class="st">${x.done&&!x.free?"✓ ":""}${x.s}</span></button>`).join("");
+  $("#todo").innerHTML=items.map((x,i)=>`<button data-i="${i}" class="${pre[x.v]?"pre":x.free?"free":x.done?"done":"need"}">${pre[x.v]?'<span class="band">仮登録中</span>':x.done||x.free?"":`<span class="band">${x.band||"未入力"}</span>`}<b>${x.t}</b><span class="st">${x.done&&!x.free?"✓ ":""}${x.s}</span></button>`).join("");
   {const le=LS.get("lastExport",0);if(!le||Date.now()-le>7*864e5)$("#todo").insertAdjacentHTML("beforeend",`<button class="pre" id="todoExport"><span class="band">書き出しのお願い</span><b>記録の書き出し</b><span class="st">${le?"前回 "+new Date(le).toLocaleDateString("ja-JP")+"（1週間以上前）":"まだ一度も書き出していません"}。OneDrive に保存してください</span></button>`)}
   if($("#todoExport"))$("#todoExport").onclick=e=>{e.stopPropagation();exportBackup()};
   $("#todo").onclick=e=>{const b=e.target.closest("[data-i]");if(b){const x=items[+b.dataset.i];show(x.v,x.o)}};
@@ -703,7 +709,7 @@ function openEC(date,house){
   <p class="meta" style="flex-basis:100%;margin:0">${md(date)} に入力する号棟: <b>${due.map(x=>esc(x.name)).join("・")||"なし"}</b>（曜日は「設定」で変えられます）${dueHouse(h,date)?"":`　<span class="ng">※${esc(h.name)} は今日の入力日ではありません</span>`}</p>`;
   host.innerHTML=headerBlock("EC・pH（号棟ごと）",date,rec?rec.user:LS.get("user",""))+`<div class="sub">${tabs}</div>`+
   `
-  <p class="meta" style="margin:-6px 0 10px">センサーの校正: ${(()=>{const c=lastLog("calib");return c?`${md(c.date)}（${daysAgo(c.date)}日前・${esc(c.data.what||"")}）`:"記録なし"})()}（設定タブで記録）</p>
+  <p class="meta" style="margin:-6px 0 10px">センサーの校正: ${(()=>{const c=lastLog("calib");return c?`${md(c.date)}（${daysAgo(c.date)}日前・${esc(c.data.what||"")}）`:"記録なし"})()}（「校正・タブレット」ボタンで記録）</p>
   <div class="ecNow">現在の設定　<b>EC ${es&&es.ec!==""?esc(es.ec):"—"}</b>　<b>pH ${es&&es.ph!==""?esc(es.ph):"—"}</b><span class="meta">${es?`${md(es.from)}〜${es.house!=="全棟"?"・"+esc(es.house)+"のみ":""}`:"未設定"}（設定タブで変更）</span></div>
   <fieldset><legend>${esc(house)}　測定</legend><div class="scroll"><table class="in"><thead><tr><th></th><th>EC</th><th>pH</th></tr></thead><tbody>
   ${ecCols(h,date,d).map(c=>`<tr><td><b>${esc(c.l)}</b></td><td>${inp(c.p+".ec",g(c.p+".ec"))}</td><td>${inp(c.p+".ph",g(c.p+".ph"))}</td></tr>`).join("")}
@@ -1139,6 +1145,54 @@ function renderLogs(){
   });
 }
 
+// ================= 校正・タブレット（EC センサー・pH センサーの校正＝月1回、塩素タブレットの補充チェック＝2週間に1回） =================
+// 記録は calib（what: EC・pH / ECのみ / pHのみ）と chlorine（act: 補充 / 確認のみ）。間隔は S.upkeep (calibDays / chlorineDays) があればそれを使う (既定 30日 / 14日)。
+const UPKEEP=[
+  {id:"ec",kind:"calib",short:"EC校正",t:"EC センサーの校正",days:()=>+(S.upkeep&&S.upkeep.calibDays)||30,match:r=>/EC/.test(r.data.what||"EC・pH")},
+  {id:"ph",kind:"calib",short:"pH校正",t:"pH センサーの校正",days:()=>+(S.upkeep&&S.upkeep.calibDays)||30,match:r=>/pH/.test(r.data.what||"EC・pH")},
+  {id:"cl",kind:"chlorine",short:"塩素タブレット",t:"塩素タブレットの補充チェック",days:()=>+(S.upkeep&&S.upkeep.chlorineDays)||14,match:()=>true}];
+function upkeepStatus(){
+  return UPKEEP.map(u=>{const last=lastLog(u.kind,u.match), n=u.days();return Object.assign({},u,{last,n,left:last?n-daysAgo(last.date):0,next:last?addDays(last.date,n):null})});
+}
+function openUpkeep(){
+  const host=$("#v-upkeep"), st=upkeepStatus(), user=LS.get("user","");
+  const badge=x=>!x.last?`<span class="ng">まだ記録がありません</span>`:x.left<0?`<span class="ng">${-x.left}日過ぎています</span>`:x.left===0?`<span class="ng">今日が期限です</span>`:x.left<=3?`<span style="color:#b26a00;font-weight:700">あと${x.left}日</span>`:`<span class="ok">OK（あと${x.left}日）</span>`;
+  const places=[...new Set([...S.houses.map(h=>h.name),...recs("calib").concat(recs("chlorine")).map(r=>r.data.where).filter(Boolean)])];
+  host.innerHTML=`<h2>校正・タブレット</h2>
+  <p class="meta" style="margin-top:0">EC センサーと pH センサーは ${st[0].n} 日に1回校正、塩素タブレットは ${st[2].n} 日に1回補充をチェックします。期限が来るとホームのボタンに「時期です」と出ます。押すとすぐに共有フォルダへ保存されます。</p>
+  <div class="row" style="margin-bottom:10px"><label>入力者<select id="uUser">${userOpts(user)}</select></label><label>日付<input type="date" id="uDate" value="${today()}" max="${today()}"></label></div>
+  <datalist id="uPlaces">${places.map(o=>`<option value="${esc(o)}">`).join("")}</datalist>
+  ${st.map(x=>`<fieldset data-u="${x.id}"><legend>${x.t}</legend>
+    <div class="ukst"><div><span class="meta">前回</span><b>${x.last?md(x.last.date):"—"}</b>${x.last?`<span class="meta">${daysAgo(x.last.date)}日前・${esc(x.last.user)}${x.last.data.where?"・"+esc(x.last.data.where):""}</span>`:""}</div><div><span class="meta">次回の目安</span><b>${x.next?md(x.next):"今すぐ"}</b></div><div><span class="meta">状態</span><b>${badge(x)}</b></div></div>
+    <div class="row">${x.id==="cl"?`<label>チェックの結果<select class="u-act"><option>補充した</option><option>確認のみ（まだ残っている）</option></select></label><label>補充した個数<input class="u-n" inputmode="decimal"></label>`:`<label class="chk" style="align-self:end;min-width:320px"><input type="checkbox" class="u-both" ${x.id==="ec"?"checked":""}> ${x.id==="ec"?"pH センサーも一緒に校正した":"EC センサーも一緒に校正した"}</label>`}
+    <label>場所（号棟・機械）<input class="u-where" list="uPlaces"></label><label class="wide">メモ${x.id==="cl"?"":"（校正液・ずれなど）"}<input class="u-memo"></label></div>
+    <div class="bar"><button type="button" class="primary u-add">${x.id==="cl"?"チェックを記録する":"校正したことを記録する"}</button></div>
+  </fieldset>`).join("")}
+  <h3>これまでの記録</h3><div id="uHist"></div>`;
+  $("#uUser").onchange=()=>{if($("#uUser").value)LS.set("user",$("#uUser").value)};
+  host.querySelectorAll("fieldset[data-u]").forEach(fs=>{
+    const id=fs.dataset.u, q=c=>fs.querySelector(".u-"+c);
+    q("add").onclick=async()=>{
+      const date=$("#uDate").value, user=$("#uUser").value;
+      if(!date)return toast("日付を入れてください");
+      if(date>today())return toast("未来の日付は入れられません");
+      if(!user){toast("入力者を選んでください");$("#uUser").focus();return}
+      let kind,data;
+      if(id==="cl"){const nv=q("n").value.trim();if(nv!==""&&num(nv)==null)return toast("個数は数字で入れてください");kind="chlorine";data={act:q("act").value.startsWith("補充")?"補充":"確認のみ",n:nv===""?"":num(nv),where:q("where").value.trim(),memo:q("memo").value.trim()}}
+      else{kind="calib";data={what:q("both").checked?"EC・pH":id==="ec"?"ECのみ":"pHのみ",where:q("where").value.trim(),memo:q("memo").value.trim()}}
+      q("add").disabled=true;
+      try{await api("/api/records",{kind,lid:newId(),date,user,data});LS.set("user",user);R=await api("/api/records");restMemo.clear();toast(`${md(date)} の${id==="cl"?"塩素タブレットのチェック":data.what.replace("のみ","")+" センサーの校正"}を記録しました`);openUpkeep()}catch(e){q("add").disabled=false;toast("保存できませんでした: "+e.message)}
+    };
+  });
+  const hist=[...recs("calib").map(r=>({r,t:`校正（${r.data.what||"EC・pH"}）`})),...recs("chlorine").map(r=>({r,t:`塩素タブレット（${r.data.act||"補充"}${r.data.n!==""&&r.data.n!=null?"・"+r.data.n+"個":""}）`}))].sort((a,b)=>b.r.date.localeCompare(a.r.date)||String(b.r.savedAt).localeCompare(String(a.r.savedAt)));
+  $("#uHist").innerHTML=hist.length?`<div class="scroll"><table><thead><tr><th>日付</th><th class="l">内容</th><th class="l">場所</th><th class="l">入力者</th><th class="l">メモ</th><th></th></tr></thead><tbody>${hist.slice(0,60).map(({r,t})=>`<tr><td>${md(r.date)}</td><td class="l">${esc(t)}</td><td class="l">${esc(r.data.where||"")}</td><td class="l">${esc(r.user)}</td><td class="memo">${esc(r.data.memo||"")}</td><td><button class="small" data-del="${esc(r.kind+"|"+r.key)}">✕</button></td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">まだ記録がありません</div>`;
+  $("#uHist").querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{
+    const [k,key]=b.dataset.del.split("|");const r=find(k,key);if(!r)return;
+    if(!(await dialog(`<p>${md(r.date)} の記録を消しますか？</p>`,[{label:"消す",value:true,cls:"danger"},{label:"やめる",value:false}])))return;
+    try{await api("/api/records",{kind:k,lid:r.lid,date:r.date,user:r.user,data:r.data,deleted:true,force:true});R=await api("/api/records");openUpkeep()}catch(e){toast(e.message)}
+  });
+}
+
 // ================= 肥料の作成 =================
 // 処方（kind=recipe）を登録しておき、作成（kind=fert）は処方を選んで日付を入れるだけ。
 // 作成の記録には、そのときの処方の中身（重量・単価）をそのまま残すので、あとで単価を変えても過去のコストは変わらない。
@@ -1387,9 +1441,7 @@ function renderSettings(keep){
     <label>EC 下限<input id="rEc0" value="${esc(s.ranges.ec[0])}"></label><label>EC 上限<input id="rEc1" value="${esc(s.ranges.ec[1])}"></label>
     <label>pH 下限<input id="rPh0" value="${esc(s.ranges.ph[0])}"></label><label>pH 上限<input id="rPh1" value="${esc(s.ranges.ph[1])}"></label>
     <label>日射量 上限<input id="rSo1" value="${esc(s.ranges.solar[1])}"></label></div>${secBtn("ranges")}</fieldset>
-  <h2 style="margin-top:28px">作業の記録</h2>
-  <p class="meta" style="margin-top:0">ここは「追加」を押すとすぐに共有フォルダへ保存されます。</p>
-  <div id="logBoxes"></div>
+  <fieldset style="margin-top:24px"><legend>センサーの校正・塩素タブレット</legend><p class="meta" style="margin-top:0">記録は上の「校正・タブレット」ボタンの画面に移りました。</p><div class="bar"><button type="button" onclick="show('upkeep')">校正・タブレットを開く</button></div></fieldset>
   <fieldset style="margin-top:24px"><legend>Numbers の過去データ（アプリに入っています）</legend><div id="impBox" class="meta">読み込み中…</div></fieldset>`;
   renderLogs();
   api("/api/import").then(list=>{
