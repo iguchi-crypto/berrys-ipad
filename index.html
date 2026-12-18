@@ -116,11 +116,21 @@ table.in th:first-child,table.in td:first-child{position:sticky;left:0;backgroun
 .sticky{position:sticky;top:var(--hh,60px);z-index:5;background:var(--leaf);color:#fff;border-radius:10px;padding:8px 14px;display:flex;flex-wrap:wrap;gap:4px 22px;margin-bottom:12px;font-size:15px}
 .sticky b{font-size:19px}
 .routine td,.routine th{text-align:center}.routine td:first-child,.routine td:nth-child(2){text-align:left}
-.gcharts,.glegend{--c1:light-dark(#257de0,#338ced);--c2:light-dark(#f47230,#e76624);--c3:light-dark(#00b894,#00a888);}
+.gcharts,.glegend,.stbl{--c1:light-dark(#257de0,#338ced);--c2:light-dark(#f47230,#e76624);--c3:light-dark(#00b894,#00a888);}
 .gcharts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px;margin:8px 0 18px}
 .gchart{border:1px solid var(--line);border-radius:10px;padding:8px 10px 4px;background:var(--panel);position:relative}
 .gchart h4{margin:0;font-size:15px}.gchart h4 span{font-weight:400;color:var(--mute);font-size:13px}
 .gchart svg{display:block;width:100%;height:auto;overflow:visible}
+.skg{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin:10px 0 18px}
+.sk{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:12px 14px}
+.sk.main{border:2px solid var(--water)}
+.skl{font-size:15px;color:var(--mute);line-height:1.35}
+.skv{font-size:36px;font-weight:800;line-height:1.2;margin:4px 0;font-variant-numeric:tabular-nums}.skv small{font-size:16px;font-weight:600;margin-left:4px;color:var(--mute)}
+.sks{font-size:14px;color:var(--mute);line-height:1.5}
+.sdiff{display:inline-block;font-weight:800;font-size:17px;padding:1px 8px;border-radius:8px;white-space:nowrap}
+.sdiff.up{color:var(--okc);background:color-mix(in srgb,var(--okc) 12%,transparent)}.sdiff.dn{color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,transparent)}
+table.stbl{font-size:17px}table.stbl td{vertical-align:middle;padding:9px 10px}table.stbl tr.fut td{color:var(--mute)}table.stbl tr.cur td{background:var(--hl)}
+.sbar{display:flex;flex-direction:column;gap:3px;min-width:200px}.sbar i{display:block;height:9px;border-radius:0 4px 4px 0}
 .gchart .ax{font-size:11px;fill:var(--mute)}.gchart .grid{stroke:var(--line);stroke-width:1}
 .gchart .tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 9px;border-radius:8px;white-space:nowrap;z-index:3;transform:translate(-50%,-110%)}
 .glegend{display:flex;gap:16px;align-items:center;font-size:14px;color:var(--ink)}.glegend i{display:inline-block;width:18px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
@@ -273,7 +283,7 @@ function mergeSettings(saved){
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2600)}
 // ================= この iPad の中の保存（IndexedDB）。今までのサーバーの代わり =================
 // しくみは今までと同じ: 1回の保存 = 1つの版。上書きせずに版を足し、一番新しい版を表示します。
-const APP_VER="2026.12.18-11";
+const APP_VER="2026.12.18-12";
 const BUILTIN_IMPORTS=[];
 const KINDS={kansui:r=>r.date,ec:r=>r.date+"_"+r.house,growth:r=>"w"+r.week+"_"+r.house,weather:r=>r.date,env:r=>r.date+"_"+r.house,machine:r=>r.date,calib:r=>r.date+"_"+r.lid,chlorine:r=>r.date+"_"+r.lid,fert:r=>"f"+r.lid,recipe:r=>"r"+r.lid,draft:r=>r.dkey};
 const DB={db:null,recs:[],sets:[]};
@@ -967,23 +977,32 @@ function solarForecast(date){
     {name:"今年",c:"var(--c1)",v:r=>{if(r.date>date||by[r.date]==null)return null;let t=0,n=0;for(let i=-3;i<=3;i++){const d=addDays(r.date,i);if(d<start||d>date)continue;const v=by[d];if(v!=null){t+=v;n++}}return n?t/n:null}}],1);
   // 月ごと
   const months=[];for(let i=0;i<12;i++){const m=(8+i)%12+1,y=m>=9?sy:sy+1,a=`${y}-${String(m).padStart(2,"0")}-01`,b=addDays(m===12?`${y+1}-01-01`:`${y}-${String(m+1).padStart(2,"0")}-01`,-1);
-    let ac=0,n=0,dd=0;for(let d=a;d<=b;d=addDays(d,1)){dd++;if(by[d]!=null&&d<=date){ac+=by[d];n++}}
-    months.push({m,a:sumAvg(a,b),ac:n?ac:null,n,dd,ys:past.map(py=>{let s=0,k=0;for(let d=shift(a,py-sy),e=shift(b,py-sy);d<=e;d=addDays(d,1))if(by[d]!=null){s+=by[d];k++}return k?s:null})})}
+    let ac=0,n=0,dd=0,aTo=0;for(let d=a;d<=b;d=addDays(d,1)){dd++;if(by[d]!=null&&d<=date){ac+=by[d];n++;aTo+=avgOf(d)??0}}
+    months.push({m,a:sumAvg(a,b),aTo,ac:n?ac:null,n,dd,ys:past.map(py=>{let s=0,k=0;for(let d=shift(a,py-sy),e=shift(b,py-sy);d<=e;d=addDays(d,1))if(by[d]!=null){s+=by[d];k++}return k?s:null})})}
+  const pc=(x,base)=>x!=null&&base?(x/base-1)*100:null;
+  const badge=v=>v==null?"":`<span class="sdiff ${v>=0?"up":"dn"}">${v>=0?"▲":"▼"} ${f(Math.abs(v),1)}%</span>`;
+  const card=(l,v,u,sub,cls)=>`<div class="sk${cls?" "+cls:""}"><div class="skl">${l}</div><div class="skv">${v}<small>${u}</small></div><div class="sks">${sub||""}</div></div>`;
+  const w7=sumAvg(from,addDays(from,6)), w30=sumAvg(from,addDays(from,29));
+  const mMax=Math.max(...months.map(o=>Math.max(o.a,o.ac||0)),1);
   return `<h3>積算日射の予想（過去 ${past.length} 年の平均: ${past.map(reiwa).join("・")}）</h3>
-  <p class="meta">栽培年度（9/1〜8/31）で数えます。予想 = 今年の実績 ＋ これからの日は過去の年の同じ日の平均。</p>
-  <div class="scroll"><table><tbody>
-  ${t("今年の実績（9/1〜"+(last?md(last):"—")+"）",f(act,0)+" MJ",fill?`記録のない ${fill} 日は過去平均で補っています`:"")}
-  ${t("過去平均（同じ時期まで）",f(atLast,0)+" MJ",diff!=null?`今年は平均より <b>${diff>=0?"+":""}${f(diff,1)}%</b>`:"")}
-  ${t("これから 7 日の予想（"+md(from)+"〜）",f(sumAvg(from,addDays(from,6)),1)+" MJ","1日 約 "+f(sumAvg(from,addDays(from,6))/7,1)+" MJ")}
-  ${t("これから 30 日の予想",f(sumAvg(from,addDays(from,29)),0)+" MJ","")}
-  ${t("8/31 までの予想（年度の合計）",f(pred??total,0)+" MJ","過去平均の年度合計 "+f(total,0)+" MJ")}
+  <p class="meta">栽培年度（9/1〜8/31）で数えます。予想は、今年の実績に、これからの日の「過去の年の同じ日の平均」を足したものです。</p>
+  <div class="skg">
+  ${card("今年の積算日射<br>9/1〜"+(last?md(last):"—"),f(act,0),"MJ",(diff!=null?`過去平均より ${badge(diff)}`:"")+(fill?`<br>記録のない ${fill} 日は過去平均で補っています`:""),"main")}
+  ${card("過去平均<br>同じ時期まで",f(atLast,0),"MJ",past.map(reiwa).join("・")+" の平均")}
+  ${card("これから 7 日の予想<br>"+md(from)+"〜",f(w7,0),"MJ","1日 約 "+f(w7/7,1)+" MJ")}
+  ${card("これから 30 日の予想<br>"+md(from)+"〜",f(w30,0),"MJ","1日 約 "+f(w30/30,1)+" MJ")}
+  ${card("年度末（8/31）までの予想<br>年度の合計",f(pred??total,0),"MJ","過去平均の年度合計 "+f(total,0)+" MJ")}
+  </div>
+  <div class="gcharts" style="grid-template-columns:1fr;max-width:620px">${chart}</div><p class="meta" style="margin-top:-8px">線はどちらも、その日の前後3日をならした値（7日平均）です。今年の最後の3日は前の日だけで平均しています。グラフに触れると、その日の値が出ます。</p>
+  <h3>月ごとの積算日射（今年と過去平均）</h3>
+  <div class="glegend"><span><i style="background:var(--c3)"></i>過去平均</span><span><i style="background:var(--c1)"></i>今年</span></div>
+  <div class="scroll"><table class="stbl"><thead><tr><th class="l">月</th><th>過去平均</th><th>今年</th><th>平均との差</th><th class="l" style="min-width:200px">くらべる</th>${past.map(y=>`<th class="meta">${reiwa(y)}</th>`).join("")}</tr></thead><tbody>
+  ${months.map(o=>{const part=o.ac!=null&&o.n<o.dd, dv=part?pc(o.ac,o.aTo):pc(o.ac,o.a);
+    return `<tr${o.ac==null?' class="fut"':""}><td class="l"><b>${o.m}月</b>${part?`<br><span class="meta">${o.n}日分</span>`:""}</td><td>${f(o.a,0)}</td><td><b>${o.ac==null?"—":f(o.ac,0)}</b></td><td>${badge(dv)}${part&&dv!=null?`<br><span class="meta">同じ日数で比較</span>`:""}</td>
+    <td class="l"><div class="sbar"><i style="width:${o.a/mMax*100}%;background:var(--c3)"></i>${o.ac!=null?`<i style="width:${o.ac/mMax*100}%;background:var(--c1)"></i>`:""}</div></td>${o.ys.map(v=>`<td class="meta">${v==null?"—":f(v,0)}</td>`).join("")}</tr>`}).join("")}
   </tbody></table></div>
-  <div class="gcharts">${chart}</div><p class="meta" style="margin-top:-8px">今年も過去平均も、その日の前後3日をならした値（7日平均）です。今年の最後の3日は、まだ後ろの日がないので前の日だけで平均しています。グラフに触れると、その日の値が出ます。</p>
-  <h3>年度ごとの積算日射</h3><div class="scroll"><table><thead><tr><th class="l">年度</th><th>${last?md(last)+" まで":"—"}</th><th>年度の合計</th><th>記録した日数</th></tr></thead><tbody>
-  ${yrs.map(o=>`<tr><td class="l">${reiwa(o.y)}（${o.y}/9〜）${o.y===sy?" 今年":""}</td><td>${last?f(o.to,0):"—"}</td><td>${o.y===sy?"予想 "+f(pred??total,0):f(o.all,0)}</td><td>${o.n}</td></tr>`).join("")}
-  </tbody></table></div>
-  <h3>月ごとの積算日射</h3><div class="scroll"><table><thead><tr><th class="l">月</th><th>過去平均</th>${past.map(y=>`<th>${reiwa(y)}</th>`).join("")}<th>今年 実績</th><th>平均との差</th></tr></thead><tbody>
-  ${months.map(o=>`<tr><td class="l">${o.m}月</td><td>${f(o.a,0)}</td>${o.ys.map(v=>`<td>${v==null?"—":f(v,0)}</td>`).join("")}<td>${o.ac==null?"—":f(o.ac,0)+(o.n<o.dd?`<br><span class="meta">${o.n}日分</span>`:"")}</td><td>${o.ac!=null&&o.n===o.dd&&o.a?(o.ac>=o.a?"+":"")+f((o.ac/o.a-1)*100,1)+"%":"—"}</td></tr>`).join("")}
+  <h3>年度ごとの積算日射</h3><div class="scroll"><table class="stbl"><thead><tr><th class="l">年度</th><th>${last?"9/1〜"+md(last).replace(/\(.\)/,""):"—"}</th><th>年度の合計</th><th>記録した日数</th></tr></thead><tbody>
+  ${yrs.map(o=>`<tr${o.y===sy?' class="cur"':""}><td class="l"><b>${reiwa(o.y)}</b>　${o.y}/9〜${o.y+1}/8${o.y===sy?"（今年）":""}</td><td>${last?f(o.to,0):"—"}</td><td>${o.y===sy?`<span class="meta">予想</span> ${f(pred??total,0)}`:f(o.all,0)}</td><td>${o.n} 日</td></tr>`).join("")}
   </tbody></table></div>`;
 }
 function dayLen(a,b){if(!a||!b)return"—";const m=t=>{const[h,mm]=t.split(":").map(Number);return h*60+mm};const x=m(b)-m(a);return x>0?`${Math.floor(x/60)}時間${x%60}分`:"—"}
