@@ -283,7 +283,7 @@ function mergeSettings(saved){
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2600)}
 // ================= この iPad の中の保存（IndexedDB）。今までのサーバーの代わり =================
 // しくみは今までと同じ: 1回の保存 = 1つの版。上書きせずに版を足し、一番新しい版を表示します。
-const APP_VER="2026.12.18-12";
+const APP_VER="2026.12.18-13";
 const BUILTIN_IMPORTS=[];
 const KINDS={kansui:r=>r.date,ec:r=>r.date+"_"+r.house,growth:r=>"w"+r.week+"_"+r.house,weather:r=>r.date,env:r=>r.date+"_"+r.house,machine:r=>r.date,calib:r=>r.date+"_"+r.lid,chlorine:r=>r.date+"_"+r.lid,fert:r=>"f"+r.lid,recipe:r=>"r"+r.lid,draft:r=>r.dkey};
 const DB={db:null,recs:[],sets:[]};
@@ -937,6 +937,7 @@ function weatherTrend(date){
   el.innerHTML=`<h3>推移（${md(addDays(date,-(periodDays()-1)))}〜${md(date)}・${periodLabel()}）</h3>${periodBar()}`+(rows.length?`${weatherCharts(rows)}<h3>記録</h3><div class="scroll">${weatherTable(rows.slice().sort((a,b)=>b.date.localeCompare(a.date)))}</div>`:`<div class="empty">この期間の記録はありません</div>`);
   bindRows(el);bindPeriod(el,()=>weatherTrend(date));
   el.insertAdjacentHTML("beforeend",solarForecast(date));
+  const wk=el.querySelector(".wkscroll");if(wk)wk.scrollLeft=+wk.dataset.x||0;
 }
 // ---- 積算日射の予想: 栽培年度 (9/1〜8/31) ごとに、過去の年の同じ月日の平均で今年を予想する ----
 const seasonOf=d=>{const y=+d.slice(0,4);return +d.slice(5,7)>=9?y:y-1};
@@ -972,14 +973,35 @@ function solarForecast(date){
   const yrs=[...past,sy].map(yrRow);
   const t=(l,v,sub)=>`<tr><td class="l">${l}</td><td><b>${v}</b></td><td class="l meta">${sub||""}</td></tr>`;
   // 毎日の積算日射の推移 (今年の実績と、過去の年の同じ日の平均)
-  const chart=dateChart("ws1","積算日射の推移（"+reiwa(sy)+"年度 9/1〜8/31）","MJ/㎡",days.map(d=>({date:d})),[
-    {name:"過去平均",c:"var(--c3)",v:r=>{let t=0,n=0;for(let i=-3;i<=3;i++){const v=avgOf(addDays(r.date,i));if(v!=null){t+=v;n++}}return n?t/n:null}},
-    {name:"今年",c:"var(--c1)",v:r=>{if(r.date>date||by[r.date]==null)return null;let t=0,n=0;for(let i=-3;i<=3;i++){const d=addDays(r.date,i);if(d<start||d>date)continue;const v=by[d];if(v!=null){t+=v;n++}}return n?t/n:null}}],1);
+  const pc=(x,base)=>x!=null&&base?(x/base-1)*100:null;
+  // 週ごと (9/1 から 7 日ずつ。最後の週は 8/31 まで) の積算日射。横に長いグラフで、下に数字を並べる
+  const weeks=[];for(let i=0;i<52;i++){const a=addDays(start,i*7),b=i===51?end:addDays(a,6);let av=0,avTo=0,ac=0,n=0,dd=0;
+    for(let d=a;d<=b;d=addDays(d,1)){dd++;const x=avgOf(d)??0;av+=x;if(d<=date&&by[d]!=null){ac+=by[d];n++;avTo+=x}}
+    weeks.push({i,a,b,av,avTo,ac:n?ac:null,n,dd,now:a<=date&&date<=b})}
+  const chart=(()=>{const CW=40,L=64,H=200,T=14,B=H-6,W=L+CW*52+10,RH=22;
+    const mx=niceMax(Math.max(...weeks.map(w=>Math.max(w.av,w.ac||0)))*1.05),y=v=>B-(v/mx)*(B-T);
+    let g="";
+    weeks.forEach((w,i)=>{const x=L+i*CW;if(w.now)g+=`<rect x="${x}" y="0" width="${CW}" height="${H+30+RH*3}" fill="var(--hl)"/>`;if(w.a.slice(8)<="07"&&i)g+=`<line x1="${x}" x2="${x}" y1="${T}" y2="${H+30+RH*3}" stroke="var(--line)"/>`});
+    [0,mx/2,mx].forEach(t=>{g+=`<line x1="${L}" x2="${W-10}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/>`});
+    const ticks=[0,mx/2,mx].map(t=>`<text x="${L-6}" y="${y(t)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${f(t,0)}</text>`).join("");
+    weeks.forEach((w,i)=>{const x=L+i*CW;
+      g+=`<rect x="${x+5}" y="${y(w.av)}" width="13" height="${B-y(w.av)}" rx="3" fill="var(--c3)"><title>${md(w.a)}〜${md(w.b)} 過去平均 ${f(w.av,1)} MJ</title></rect>`;
+      if(w.ac!=null)g+=`<rect x="${x+20}" y="${y(w.ac)}" width="13" height="${B-y(w.ac)}" rx="3" fill="var(--c1)"><title>${md(w.a)}〜${md(w.b)} 今年 ${f(w.ac,1)} MJ${w.n<w.dd?`（${w.n}日分）`:""}</title></rect>`;
+      const dv=w.ac!=null?pc(w.ac,w.n<w.dd?w.avTo:w.av):null;
+      g+=`<text x="${x+CW/2}" y="${H+12}" text-anchor="middle" font-size="12" fill="var(--ink)" font-weight="700">${+w.a.slice(5,7)}/${+w.a.slice(8)}</text>`+
+        `<text x="${x+CW/2}" y="${H+26}" text-anchor="middle" font-size="11" fill="var(--mute)">${i+1}週</text>`+
+        `<text x="${x+CW/2}" y="${H+30+RH*1-6}" text-anchor="middle" font-size="12" fill="var(--ink)">${f(w.av,0)}</text>`+
+        `<text x="${x+CW/2}" y="${H+30+RH*2-6}" text-anchor="middle" font-size="12" fill="var(--ink)" font-weight="700">${w.ac==null?"":f(w.ac,0)}</text>`+
+        (dv==null?"":`<text x="${x+CW/2}" y="${H+30+RH*3-6}" text-anchor="middle" font-size="12" font-weight="700" fill="${dv>=0?"var(--okc)":"var(--warn)"}">${dv>=0?"+":"−"}${f(Math.abs(dv),0)}%</text>`)});
+    g+=`<line x1="${L}" x2="${W-10}" y1="${B}" y2="${B}" stroke="var(--mute)"/>`;
+    const lab=[["過去平均","var(--c3)"],["今年","var(--c1)"],["差",""]];
+    const left=`<svg width="${L}" height="${H+30+RH*3}" style="width:${L}px;height:${H+30+RH*3}px;position:sticky;left:0;z-index:1;flex:none;margin-right:-${L}px"><rect width="${L}" height="${H+30+RH*3}" fill="var(--panel)"/>${ticks}<text x="4" y="${T}" font-size="11" fill="var(--mute)">MJ</text>${lab.map((l,k)=>`<text x="4" y="${H+30+RH*(k+1)-6}" font-size="12" font-weight="700" fill="${l[1]||"var(--ink)"}">${l[0]}</text>`).join("")}</svg>`;
+    return `<div class="gchart" style="padding:8px 0 4px"><h4 style="padding:0 10px">週ごとの積算日射（${reiwa(sy)}年度・9/1 から 7 日ずつ） <span>MJ/㎡　緑 = 過去平均、青 = 今年</span></h4>
+      <div class="scroll wkscroll" style="display:flex" data-x="${Math.max(0,L+CW*Math.max(0,weeks.findIndex(w=>w.now))-260)}">${left}<svg width="${W}" height="${H+30+RH*3}" style="width:${W}px;height:${H+30+RH*3}px;flex:none" role="img" aria-label="週ごとの積算日射">${g}</svg></div></div>`})();
   // 月ごと
   const months=[];for(let i=0;i<12;i++){const m=(8+i)%12+1,y=m>=9?sy:sy+1,a=`${y}-${String(m).padStart(2,"0")}-01`,b=addDays(m===12?`${y+1}-01-01`:`${y}-${String(m+1).padStart(2,"0")}-01`,-1);
     let ac=0,n=0,dd=0,aTo=0;for(let d=a;d<=b;d=addDays(d,1)){dd++;if(by[d]!=null&&d<=date){ac+=by[d];n++;aTo+=avgOf(d)??0}}
     months.push({m,a:sumAvg(a,b),aTo,ac:n?ac:null,n,dd,ys:past.map(py=>{let s=0,k=0;for(let d=shift(a,py-sy),e=shift(b,py-sy);d<=e;d=addDays(d,1))if(by[d]!=null){s+=by[d];k++}return k?s:null})})}
-  const pc=(x,base)=>x!=null&&base?(x/base-1)*100:null;
   const badge=v=>v==null?"":`<span class="sdiff ${v>=0?"up":"dn"}">${v>=0?"▲":"▼"} ${f(Math.abs(v),1)}%</span>`;
   const card=(l,v,u,sub,cls)=>`<div class="sk${cls?" "+cls:""}"><div class="skl">${l}</div><div class="skv">${v}<small>${u}</small></div><div class="sks">${sub||""}</div></div>`;
   const w7=sumAvg(from,addDays(from,6)), w30=sumAvg(from,addDays(from,29));
@@ -993,7 +1015,7 @@ function solarForecast(date){
   ${card("これから 30 日の予想<br>"+md(from)+"〜",f(w30,0),"MJ","1日 約 "+f(w30/30,1)+" MJ")}
   ${card("年度末（8/31）までの予想<br>年度の合計",f(pred??total,0),"MJ","過去平均の年度合計 "+f(total,0)+" MJ")}
   </div>
-  <div class="gcharts" style="grid-template-columns:1fr;max-width:620px">${chart}</div><p class="meta" style="margin-top:-8px">線はどちらも、その日の前後3日をならした値（7日平均）です。今年の最後の3日は前の日だけで平均しています。グラフに触れると、その日の値が出ます。</p>
+  <div class="gcharts" style="grid-template-columns:1fr">${chart}</div><p class="meta" style="margin-top:-8px">横にスクロールすると 8 月まで見られます。色の付いた列が今週です。今週のように途中の週の「差」は、同じ日数の過去平均とくらべています。棒に触れると値が出ます。</p>
   <h3>月ごとの積算日射（今年と過去平均）</h3>
   <div class="glegend"><span><i style="background:var(--c3)"></i>過去平均</span><span><i style="background:var(--c1)"></i>今年</span></div>
   <div class="scroll"><table class="stbl"><thead><tr><th class="l">月</th><th>過去平均</th><th>今年</th><th>平均との差</th><th class="l" style="min-width:200px">くらべる</th>${past.map(y=>`<th class="meta">${reiwa(y)}</th>`).join("")}</tr></thead><tbody>
