@@ -273,7 +273,7 @@ function mergeSettings(saved){
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2600)}
 // ================= この iPad の中の保存（IndexedDB）。今までのサーバーの代わり =================
 // しくみは今までと同じ: 1回の保存 = 1つの版。上書きせずに版を足し、一番新しい版を表示します。
-const APP_VER="2026.12.18-8";
+const APP_VER="2026.12.18-9";
 const BUILTIN_IMPORTS=[];
 const KINDS={kansui:r=>r.date,ec:r=>r.date+"_"+r.house,growth:r=>"w"+r.week+"_"+r.house,weather:r=>r.date,env:r=>r.date+"_"+r.house,machine:r=>r.date,calib:r=>r.date+"_"+r.lid,chlorine:r=>r.date+"_"+r.lid,fert:r=>"f"+r.lid,recipe:r=>"r"+r.lid,draft:r=>r.dkey};
 const DB={db:null,recs:[],sets:[]};
@@ -789,7 +789,7 @@ function openGrowth(house,week){
 }
 // 生育調査の折れ線グラフ (項目ごと・号棟を色分け。横軸 = 週)
 const GCHART=[...GITEMS.map(it=>({l:it.label,u:it.unit,v:o=>o.a[it.k],d:it.k==="axis"?3:2})),{l:"葉数（累計）",u:"枚/株",v:o=>o.cum,d:1},{l:"葉数（現在）",u:"枚/株",v:o=>o.nowL,d:1},{l:"葉数増加スピード",u:"枚/日",v:o=>o.speed,d:3},{l:"葉面積増加スピード",u:"㎠/日",v:o=>o.aSpeed,d:1},{l:"葉面積（累計）",u:"㎠",v:o=>o.area,d:0},{l:"株あたり葉面積",u:"㎠",v:o=>o.perPlant,d:0},{l:"LAI",u:"",v:o=>o.lai,d:2}];
-function niceMax(v){if(!(v>0))return 1;const p=Math.pow(10,Math.floor(Math.log10(v))),m=v/p;return (m<=1?1:m<=2?2:m<=2.5?2.5:m<=5?5:10)*p}
+function niceMax(v){if(!(v>0))return 1;const p=Math.pow(10,Math.floor(Math.log10(v))),m=v/p;return (m<=1?1:m<=2?2:m<=2.5?2.5:m<=5?5:m<=6?6:m<=8?8:10)*p}
 function growthCharts(){
   const hs=S.growth.houses.map((g,i)=>({name:g.name,c:`var(--c${i%2+1})`,s:growthSeries(g.name)})).filter(h=>h.s.length);
   if(!hs.length)return "";
@@ -926,6 +926,65 @@ function weatherTrend(date){
   const rows=inPeriod(recs("weather"),date);
   el.innerHTML=`<h3>推移（${md(addDays(date,-(periodDays()-1)))}〜${md(date)}・${periodLabel()}）</h3>${periodBar()}`+(rows.length?`${weatherCharts(rows)}<h3>記録</h3><div class="scroll">${weatherTable(rows.slice().sort((a,b)=>b.date.localeCompare(a.date)))}</div>`:`<div class="empty">この期間の記録はありません</div>`);
   bindRows(el);bindPeriod(el,()=>weatherTrend(date));
+  el.insertAdjacentHTML("beforeend",solarForecast(date));
+}
+// ---- 積算日射の予想: 栽培年度 (9/1〜8/31) ごとに、過去の年の同じ月日の平均で今年を予想する ----
+const seasonOf=d=>{const y=+d.slice(0,4);return +d.slice(5,7)>=9?y:y-1};
+const reiwa=y=>"R"+(y-2018);
+function solarForecast(date){
+  const by={};for(const r of recs("weather")){const v=num(r.data.solar);if(v!=null&&v>=0&&v<=60)by[r.date]=v}
+  const sy=seasonOf(date), start=sy+"-09-01", end=(sy+1)+"-08-31";
+  // 過去の年度 (記録が 300 日以上ある年度) の月日ごとの平均
+  const cnt={};for(const d in by){const y=seasonOf(d);cnt[y]=(cnt[y]||0)+1}
+  const past=Object.keys(cnt).map(Number).filter(y=>y<sy&&cnt[y]>=300).sort();
+  if(!past.length)return `<h3>積算日射の予想</h3><div class="empty">過去の年の積算日射がまだありません（Numbers の「積算日射データ」を取り込むと出ます）</div>`;
+  const avgMD={};{const sum={},n={};for(const d in by){if(!past.includes(seasonOf(d)))continue;const k=d.slice(5);sum[k]=(sum[k]||0)+by[d];n[k]=(n[k]||0)+1}for(const k in sum)avgMD[k]=sum[k]/n[k]}
+  const avgOf=d=>{const k=d.slice(5);return avgMD[k]??avgMD[k==="02-29"?"02-28":k]??null};
+  const days=[];for(let d=start;d<=end;d=addDays(d,1))days.push(d);
+  // 実績は、その日までで一番新しい記録の日まで。抜けている日は過去平均で補う
+  let last=null;for(const d of days)if(d<=date&&by[d]!=null)last=d;
+  let act=0,avg=0,fill=0,pred=null;const rows=[];
+  for(const d of days){
+    const a=avgOf(d)??0;avg+=a;
+    let ra=null,rp=null;
+    if(last&&d<=last){if(by[d]!=null)act+=by[d];else{act+=a;fill++}ra=act;if(d===last){pred=act;rp=act}}
+    else{pred=(pred??0)+a;rp=pred}
+    rows.push({date:d,avg,act:ra,pred:rp});
+  }
+  const atLast=last?rows.find(r=>r.date===last).avg:0, total=rows[rows.length-1].avg;
+  const sumAvg=(a,b)=>{let s=0;for(let d=a;d<=b;d=addDays(d,1))s+=avgOf(d)??0;return s};
+  const from=addDays(last||addDays(start,-1),1), diff=last&&atLast?(act/atLast-1)*100:null;
+  // 年度ごとの同じ時期までの積算と 1 年の合計
+  const shift=(d,o)=>{let k=d.slice(5);const y=+d.slice(0,4)+o;if(k==="02-29"&&new Date(y,1,29).getMonth()!==1)k="02-28";return y+"-"+k};
+  const yrRow=y=>{let to=0,all=0,n=0;const cut=last?shift(last,y-sy):"";
+    for(let d=y+"-09-01",e0=(y+1)+"-08-31";d<=e0;d=addDays(d,1)){const v=by[d];if(v==null)continue;all+=v;n++;if(d<=cut)to+=v}
+    return {y,to,all,n}};
+  const yrs=[...past,sy].map(yrRow);
+  const t=(l,v,sub)=>`<tr><td class="l">${l}</td><td><b>${v}</b></td><td class="l meta">${sub||""}</td></tr>`;
+  const chart=dateChart("ws1","積算日射の積み上げ（"+reiwa(sy)+"年度 9/1〜）","MJ/㎡",rows,[
+    {name:"過去平均",c:"var(--c3)",v:r=>r.avg,dash:true},
+    {name:"今年 実績",c:"var(--c1)",v:r=>r.act},
+    {name:"予想",c:"var(--c2)",v:r=>r.pred,dash:true}],0);
+  // 月ごと
+  const months=[];for(let i=0;i<12;i++){const m=(8+i)%12+1,y=m>=9?sy:sy+1,a=`${y}-${String(m).padStart(2,"0")}-01`,b=addDays(m===12?`${y+1}-01-01`:`${y}-${String(m+1).padStart(2,"0")}-01`,-1);
+    let ac=0,n=0,dd=0;for(let d=a;d<=b;d=addDays(d,1)){dd++;if(by[d]!=null&&d<=date){ac+=by[d];n++}}
+    months.push({m,a:sumAvg(a,b),ac:n?ac:null,n,dd,ys:past.map(py=>{let s=0,k=0;for(let d=shift(a,py-sy),e=shift(b,py-sy);d<=e;d=addDays(d,1))if(by[d]!=null){s+=by[d];k++}return k?s:null})})}
+  return `<h3>積算日射の予想（過去 ${past.length} 年の平均: ${past.map(reiwa).join("・")}）</h3>
+  <p class="meta">栽培年度（9/1〜8/31）で数えます。予想 = 今年の実績 ＋ これからの日は過去の年の同じ日の平均。</p>
+  <div class="scroll"><table><tbody>
+  ${t("今年の実績（9/1〜"+(last?md(last):"—")+"）",f(act,0)+" MJ",fill?`記録のない ${fill} 日は過去平均で補っています`:"")}
+  ${t("過去平均（同じ時期まで）",f(atLast,0)+" MJ",diff!=null?`今年は平均より <b>${diff>=0?"+":""}${f(diff,1)}%</b>`:"")}
+  ${t("これから 7 日の予想（"+md(from)+"〜）",f(sumAvg(from,addDays(from,6)),1)+" MJ","1日 約 "+f(sumAvg(from,addDays(from,6))/7,1)+" MJ")}
+  ${t("これから 30 日の予想",f(sumAvg(from,addDays(from,29)),0)+" MJ","")}
+  ${t("8/31 までの予想（年度の合計）",f(pred??total,0)+" MJ","過去平均の年度合計 "+f(total,0)+" MJ")}
+  </tbody></table></div>
+  <div class="gcharts">${chart}</div><p class="meta" style="margin-top:-8px">グラフに触れると、その日の値が出ます。</p>
+  <h3>年度ごとの積算日射</h3><div class="scroll"><table><thead><tr><th class="l">年度</th><th>${last?md(last)+" まで":"—"}</th><th>年度の合計</th><th>記録した日数</th></tr></thead><tbody>
+  ${yrs.map(o=>`<tr><td class="l">${reiwa(o.y)}（${o.y}/9〜）${o.y===sy?" 今年":""}</td><td>${last?f(o.to,0):"—"}</td><td>${o.y===sy?"予想 "+f(pred??total,0):f(o.all,0)}</td><td>${o.n}</td></tr>`).join("")}
+  </tbody></table></div>
+  <h3>月ごとの積算日射</h3><div class="scroll"><table><thead><tr><th class="l">月</th><th>過去平均</th>${past.map(y=>`<th>${reiwa(y)}</th>`).join("")}<th>今年 実績</th><th>平均との差</th></tr></thead><tbody>
+  ${months.map(o=>`<tr><td class="l">${o.m}月</td><td>${f(o.a,0)}</td>${o.ys.map(v=>`<td>${v==null?"—":f(v,0)}</td>`).join("")}<td>${o.ac==null?"—":f(o.ac,0)+(o.n<o.dd?`<br><span class="meta">${o.n}日分</span>`:"")}</td><td>${o.ac!=null&&o.n===o.dd&&o.a?(o.ac>=o.a?"+":"")+f((o.ac/o.a-1)*100,1)+"%":"—"}</td></tr>`).join("")}
+  </tbody></table></div>`;
 }
 function dayLen(a,b){if(!a||!b)return"—";const m=t=>{const[h,mm]=t.split(":").map(Number);return h*60+mm};const x=m(b)-m(a);return x>0?`${Math.floor(x/60)}時間${x%60}分`:"—"}
 function weatherTable(rows){return `<table><thead><tr><th>日付</th><th class="l">入力者</th><th>積算日射</th><th>日の出</th><th>日の入り</th><th>日長</th><th>最高</th><th>最低</th><th>平均</th><th class="l">メモ</th></tr></thead><tbody class="click">${rows.map(r=>{const d=r.data;return `<tr data-kind="weather" data-key="${esc(r.key)}"><td>${md(r.date)}</td><td class="l">${esc(r.user)}</td><td>${esc(d.solar??"")}</td><td>${esc(d.sunrise||"")}</td><td>${esc(d.sunset||"")}</td><td>${dayLen(d.sunrise,d.sunset)}</td><td>${esc(d.tmax??"")}</td><td>${esc(d.tmin??"")}</td><td>${esc(d.tavg??"")}</td><td class="memo">${esc(d.memo)}</td></tr>`}).join("")}</tbody></table>`}
