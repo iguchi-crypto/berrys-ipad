@@ -285,7 +285,7 @@ function mergeSettings(saved){
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2600)}
 // ================= この iPad の中の保存（IndexedDB）。今までのサーバーの代わり =================
 // しくみは今までと同じ: 1回の保存 = 1つの版。上書きせずに版を足し、一番新しい版を表示します。
-const APP_VER="2026.12.19-4";
+const APP_VER="2026.12.19-5";
 const BUILTIN_IMPORTS=[];
 const KINDS={kansui:r=>r.date,ec:r=>r.date+"_"+r.house,growth:r=>"w"+r.week+"_"+r.house,weather:r=>r.date,env:r=>r.date+"_"+r.house,machine:r=>r.date,calib:r=>r.date+"_"+r.lid,chlorine:r=>r.date+"_"+r.lid,fert:r=>"f"+r.lid,recipe:r=>"r"+r.lid,cost:r=>"c"+r.lid,draft:r=>r.dkey};
 const DB={db:null,recs:[],sets:[]};
@@ -1471,7 +1471,11 @@ async function costImport(sy,reload){
   let d;try{d=await api("/api/costsrc")}catch(e){box.innerHTML=`<p class="ng">${esc(e.message)}</p>`;return}
   if(!d.dir){box.innerHTML=`<p class="ng">「ヴェリタス経費分析データ」フォルダが見つかりません。</p>`;return}
   const del=new Set(R.filter(r=>r.kind==="cost").map(r=>r.lid));
-  const list=d.items.filter(x=>!find("cost","c"+x.lid)&&!del.has(x.lid));
+  const near=(a,b)=>Math.abs(new Date(a)-new Date(b))<=7*864e5;
+  // 量だけで入れた燃料（見込み）と同じ納品の明細に金額が来たら、新しく足さずにその記録の金額を入れる
+  const list=d.items.filter(x=>!find("cost","c"+x.lid)&&!del.has(x.lid)).filter(x=>{if(x.cat==="肥料")return true;
+    const same=recs("cost").find(r=>r.data.cat===x.cat&&num(r.data.qty)===x.qty&&near(r.date,x.date));if(!same)return true;
+    if(x.amount!=null&&num(same.data.amount)==null){x.replace=same;return true}return false});
   if(!list.length){box.innerHTML=`<p>新しく入る買い物はありません（${d.items.length} 件はすべて入っています）。</p>`;return}
   // チェックの初期値: ベリーズ農園あての肥料、ほかのハウス名がない燃料（20L 未満の灯油は車などとみなして外す）
   const on=x=>x.cat==="肥料"?/ベリーズ/.test(x.vendor):!(x.where&&!/ベリーズ/.test(x.where))&&!(x.cat==="灯油"&&(x.qty||0)<50);
@@ -1480,7 +1484,7 @@ async function costImport(sy,reload){
   box.innerHTML=`<p><b>${list.length} 件</b>見つかりました。入れるものにチェックしてください。<span class="meta">チェックは、ベリーズ農園あての肥料と、ほかのハウス名が書かれていない燃料に付けています。</span></p>
   ${["重油","灯油"].filter(needP).length?`<div class="row">${["重油","灯油"].filter(needP).map(c=>`<label>${c}の単価（円/L・税抜）<input id="cImpP_${c}" inputmode="decimal" value="${lastP(c)}" style="width:7em"></label>`).join("")}<span class="meta" style="align-self:end">金額がまだない燃料（量だけの納品書）は、この単価 × 量 を見込みの金額にします。あとで記録の表から直せます。</span></div>`:""}
   <div class="bar"><button type="button" class="small" id="cImpAll">すべてチェック</button><button type="button" class="small" id="cImpNone">チェックを外す</button></div>
-  <div class="scroll"><table><thead><tr><th></th><th>日付</th><th class="l">区分</th><th class="l">品名</th><th>量</th><th>金額</th><th class="l">あて先・場所</th></tr></thead><tbody>${list.map((x,i)=>`<tr><td><input type="checkbox" class="cImpC" data-i="${i}" ${on(x)?"checked":""}></td><td>${md(x.date)}</td><td class="l">${x.cat}</td><td class="l">${esc(x.name)}</td><td>${x.qty!=null?f(x.qty,1)+" "+esc(x.unit):""}${x.kg?`<br><span class="meta">${f(x.kg,1)} kg</span>`:""}</td><td>${x.amount!=null?Math.round(x.amount).toLocaleString("ja-JP")+` <span class="meta">${esc(x.tax)}</span>`:'<span class="meta">金額なし</span>'}</td><td class="l">${esc(x.vendor)}${x.where?"<br><b>"+esc(x.where)+"</b>":""}</td></tr>`).join("")}</tbody></table></div>
+  <div class="scroll"><table><thead><tr><th></th><th>日付</th><th class="l">区分</th><th class="l">品名</th><th>量</th><th>金額</th><th class="l">あて先・場所</th></tr></thead><tbody>${list.map((x,i)=>`<tr><td><input type="checkbox" class="cImpC" data-i="${i}" ${on(x)?"checked":""}></td><td>${md(x.date)}</td><td class="l">${x.cat}</td><td class="l">${esc(x.name)}</td><td>${x.qty!=null?f(x.qty,1)+" "+esc(x.unit):""}${x.kg?`<br><span class="meta">${f(x.kg,1)} kg</span>`:""}</td><td>${x.amount!=null?Math.round(x.amount).toLocaleString("ja-JP")+` <span class="meta">${esc(x.tax)}</span>`:'<span class="meta">金額なし</span>'}</td><td class="l">${esc(x.vendor)}${x.where?"<br><b>"+esc(x.where)+"</b>":""}${x.replace?`<br><span class="ng">${md(x.replace.date)} の見込みの記録に金額を入れます</span>`:""}</td></tr>`).join("")}</tbody></table></div>
   <div class="bar"><button type="button" class="primary" id="cImpSave">チェックしたものを保存</button><span id="cImpMsg" class="meta"></span></div>`;
   $("#cImpAll").onclick=()=>box.querySelectorAll(".cImpC").forEach(c=>c.checked=true);
   $("#cImpNone").onclick=()=>box.querySelectorAll(".cImpC").forEach(c=>c.checked=false);
@@ -1488,7 +1492,8 @@ async function costImport(sy,reload){
     const pick=[...box.querySelectorAll(".cImpC:checked")].map(c=>list[+c.dataset.i]);if(!pick.length)return toast("チェックが付いていません");
     const user=LS.get("user","")||"経費分析取込";const price={};for(const c of ["重油","灯油"]){const el=$("#cImpP_"+c);if(el&&el.value.trim()!==""){if(num(el.value)==null)return toast(c+"の単価は数字で入れてください");price[c]=num(el.value)}}
     $("#cImpSave").disabled=true;let n=0;
-    for(const x of pick){const data={cat:x.cat,name:x.name,qty:x.qty??"",unit:x.unit,kg:x.kg??"",pack:x.pack??"",amount:x.amount??"",tax:x.tax||"",price:x.amount==null&&price[x.cat]!=null?price[x.cat]:"",where:x.where||"",vendor:x.vendor,src:x.src,memo:x.note||""};
+    for(const x of pick){if(x.replace){const r=x.replace;try{await api("/api/records",{kind:"cost",lid:r.lid,date:r.date,user,data:Object.assign({},r.data,{amount:x.amount,tax:x.tax||"",price:"",src:x.src,vendor:x.vendor||r.data.vendor}),force:true});n++}catch(e){toast("保存できませんでした: "+e.message);break}continue}
+      const data={cat:x.cat,name:x.name,qty:x.qty??"",unit:x.unit,kg:x.kg??"",pack:x.pack??"",amount:x.amount??"",tax:x.tax||"",price:x.amount==null&&price[x.cat]!=null?price[x.cat]:"",where:x.where||"",vendor:x.vendor,src:x.src,memo:x.note||""};
       try{await api("/api/records",{kind:"cost",lid:x.lid,date:x.date,user,data});n++;$("#cImpMsg").textContent=`${n} / ${pick.length} 件保存`}catch(e){toast("保存できませんでした: "+e.message);break}}
     toast(`${n} 件を保存しました`);reload()};
 }
