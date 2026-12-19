@@ -283,7 +283,7 @@ function mergeSettings(saved){
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2600)}
 // ================= この iPad の中の保存（IndexedDB）。今までのサーバーの代わり =================
 // しくみは今までと同じ: 1回の保存 = 1つの版。上書きせずに版を足し、一番新しい版を表示します。
-const APP_VER="2026.12.19-1";
+const APP_VER="2026.12.19-2";
 const BUILTIN_IMPORTS=[];
 const KINDS={kansui:r=>r.date,ec:r=>r.date+"_"+r.house,growth:r=>"w"+r.week+"_"+r.house,weather:r=>r.date,env:r=>r.date+"_"+r.house,machine:r=>r.date,calib:r=>r.date+"_"+r.lid,chlorine:r=>r.date+"_"+r.lid,fert:r=>"f"+r.lid,recipe:r=>"r"+r.lid,draft:r=>r.dkey};
 const DB={db:null,recs:[],sets:[]};
@@ -1436,7 +1436,7 @@ function openFert(o){
 // ---- ヴェリタス経費分析アプリの明細から、肥料の最新単価 (円/kg・税抜) を入れる (パソコン版のみ) ----
 function fertKey(name){
   let t=String(name||"").normalize("NFKC").replace(/\s+/g,"").replace(/りん/g,"リン").replace(/ﾘﾝ/g,"リン");
-  const R=[[/リン酸.*85%|85%.*リン酸|リン酸液/,"85%リン酸"],[/リン酸[1一]カリ|第[1一]リン酸カリ|リン酸カリウム|リン酸二水素カリ/,"リン酸カリウム"],[/硝酸カルシウム|硝酸石灰/,"硝酸カルシウム"],[/硝酸カリ/,"硝酸カリウム"],[/硫酸マグネシウム|硫酸苦土/,"硫酸マグネシウム"],[/微量要素.*MP|^MP$/i,"MP"],[/鉄力あくあ/,"鉄力あくあ"],[/EDTA-?(鉄|Fe)/i,"EDTA鉄"],[/硫酸マンガン/,"硫酸マンガン"]];
+  const R=[[/リン酸.*85%|85%.*リン酸|リン酸液/,"85%リン酸"],[/リン酸[1一]カリ|第[1一]リン酸カリ|リン酸カリウム|リン酸二水素カリ/,"リン酸カリウム"],[/硝酸カルシウム|硝酸石灰/,"硝酸カルシウム"],[/硝酸カリ/,"硝酸カリウム"],[/硫酸マグネシウム|硫酸苦土/,"硫酸マグネシウム"],[/微量要素.*MP|^MP$/i,"MP"],[/鉄力あくあ/,"鉄力あくあ"],[/EDTA-?(鉄|Fe)/i,"EDTA鉄"],[/硫酸マンガン/,"硫酸マンガン"],[/GAXY|ギャクシ/i,"GAXY"],[/RODALGO|ロダルゴ/i,"RODALGO"]];
   for(const [re,k] of R)if(re.test(t))return k;
   return t.replace(/\(.*?\)|（.*?）/g,"").replace(/\d+(\.\d+)?(kg|g|L)\b/gi,"").replace(/^旭/,"");
 }
@@ -1450,7 +1450,7 @@ async function fillFertPrices(host){
     if(!x){none.push(nm);return}const old=pr.value.trim(),nv=String(x.perKg);if(old!==nv){pr.value=nv;pr.dispatchEvent(new Event("input",{bubbles:true}))}done.push({nm,old,nv,x,same:old===nv})});
   cur.recalc();
   msg.innerHTML=(done.length?`<p><b>${done.filter(o=>!o.same).length} 件の単価を入れました</b>（${done.filter(o=>o.same).length} 件は同じ単価）。まだ保存していません。確かめて「保存」を押してください。単価は請求書・納品書の<b>税抜</b>の金額を 1kg あたりにしたものです。</p>
-  <div class="scroll"><table><thead><tr><th class="l">肥料</th><th>前の単価</th><th>新しい単価 (円/kg)</th><th class="l">経費分析の明細（一番新しいもの）</th></tr></thead><tbody>${done.map(o=>`<tr><td class="l"><b>${esc(o.nm)}</b></td><td>${o.old===""?"—":esc(o.old)}</td><td><b>${Number(o.nv).toLocaleString("ja-JP")}</b>${o.same?' <span class="meta">同じ</span>':""}</td><td class="l meta">${esc(o.x.name)}　${o.x.p.toLocaleString("ja-JP")}円（${esc(o.x.tax||"")}）÷ ${o.x.kg} kg<br>${esc(o.x.vendor)}　${esc(o.x.date.replace(/-/g,"/"))}</td></tr>`).join("")}</tbody></table></div>`:"")+
+  <div class="scroll"><table><thead><tr><th class="l">肥料</th><th>前の単価</th><th>新しい単価 (円/kg)</th><th class="l">経費分析の明細（一番新しいもの）</th></tr></thead><tbody>${done.map(o=>`<tr><td class="l"><b>${esc(o.nm)}</b></td><td>${o.old===""?"—":esc(o.old)}</td><td><b>${Number(o.nv).toLocaleString("ja-JP")}</b>${o.same?' <span class="meta">同じ</span>':""}</td><td class="l meta">${esc(o.x.name)}　${o.x.p.toLocaleString("ja-JP")}円（${esc(o.x.tax||"")}）÷ ${o.x.kg} ${o.x.liquid?"L（1L = 1kg として計算）":"kg"}<br>${esc(o.x.vendor)}　${esc(o.x.date.replace(/-/g,"/"))}</td></tr>`).join("")}</tbody></table></div>`:"")+
   (none.length?`<p class="meta">経費分析アプリの明細に見つからなかった肥料（単価はそのまま）: <b>${none.map(esc).join("、")}</b></p>`:"")+(!done.length&&!none.length?`<p class="meta">肥料の名前が入っていません。</p>`:"");
 }
 // 処方の登録・変更
