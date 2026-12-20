@@ -285,7 +285,7 @@ function mergeSettings(saved){
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2600)}
 // ================= この iPad の中の保存（IndexedDB）。今までのサーバーの代わり =================
 // しくみは今までと同じ: 1回の保存 = 1つの版。上書きせずに版を足し、一番新しい版を表示します。
-const APP_VER="2026.12.19-5";
+const APP_VER="2026.12.20-1";
 const BUILTIN_IMPORTS=[];
 const KINDS={kansui:r=>r.date,ec:r=>r.date+"_"+r.house,growth:r=>"w"+r.week+"_"+r.house,weather:r=>r.date,env:r=>r.date+"_"+r.house,machine:r=>r.date,calib:r=>r.date+"_"+r.lid,chlorine:r=>r.date+"_"+r.lid,fert:r=>"f"+r.lid,recipe:r=>"r"+r.lid,cost:r=>"c"+r.lid,draft:r=>r.dkey};
 const DB={db:null,recs:[],sets:[]};
@@ -1163,7 +1163,24 @@ function envCsvList(){
     LS.set("user",user);R=await api("/api/records");restMemo.clear();
     toast(`${ok} 件を保存しました`+(ng.length?`（保存できなかった: ${ng.join("、")}）`:""));
     envCsvPending=list;openEnv($("#inDate").value,LS.get("eHouse",S.envHouses[0]));
+    if(INFO&&INFO.platform)envCsvArchive(true);
   };
+}
+// 取り込みが終わった CSV を「ハウスナビCSV/取り込み済み」フォルダへ移す (パソコン版)。
+// 終わった = ファイルの日がすべて環境確認に記録されていて、最後の日の夜間の気温も入っている (翌日の CSV も使い終わった)。
+async function envCsvArchive(quiet){
+  const msg=$("#eCsvMsg");
+  let files;try{files=await api("/api/navicsv/list")}catch(e){if(!quiet&&msg)msg.innerHTML=`<span class="ng">${esc(e.message)}</span>`;return}
+  const done=[],wait=[];
+  for(const f of files){
+    const m=f.name.match(/^measure_data_(.+?)_\d{12}_to_/i),house=m?csvHouseOf(m[1]):null;if(!house){wait.push(f);continue}
+    let ok=f.to<today();for(let d=f.from;ok&&d<=f.to;d=addDays(d,1))if(!find("env",d+"_"+house))ok=false;
+    const last=find("env",f.to+"_"+house);if(ok&&!(last&&String(last.data.tNight??"").trim()!==""))ok=false;
+    (ok?done:wait).push(f)}
+  if(!done.length){if(!quiet&&msg)msg.innerHTML=`取り込みが終わった CSV はありません（${wait.length} 個は、まだ使う日があるのでそのままにしています）。`;return}
+  let r;try{r=await api("/api/navicsv/archive",{rels:done.map(f=>f.rel)})}catch(e){if(msg)msg.innerHTML=`<span class="ng">仕分けできませんでした: ${esc(e.message)}</span>`;return}
+  const t=`📦 ${r.moved.length} 個の CSV を「ハウスナビCSV/取り込み済み」フォルダへ移しました。`+(wait.length?`${wait.length} 個は、まだ使う日（翌日の CSV で夜間を計算するなど）があるので残しています。`:"")+(r.ng.length?`<br><span class="ng">移せなかった: ${esc(r.ng.join(" / "))}</span>`:"");
+  if(msg)msg.innerHTML=(quiet&&msg.innerHTML?msg.innerHTML+"<br>":"")+t;toast(`${r.moved.length} 個の CSV を取り込み済みへ移しました`);
 }
 // CSV から計算した値を、空いている欄にだけ入れる (保存済みの値は変えない)
 function envCsvFill(host,date,house){
@@ -1180,13 +1197,14 @@ function openEnv(date,house){
   const host=$("#v-env"), rec=find("env",date+"_"+house), d=rec?rec.data:{}, g=x=>getPath(d,x);
   host.innerHTML=headerBlock("環境確認（毎日・号棟ごと）",date,rec?rec.user:LS.get("user",""))+
   `<div class="sub"><div class="tabs" id="eTabs">${hs.map(h=>`<button data-h="${esc(h)}" aria-pressed="${h===house}">${esc(h)}${find("env",date+"_"+h)?" ✓":""}</button>`).join("")}</div><span class="meta">その日の日報の値を入れてください。</span></div>`+
-  `<fieldset><legend>ハウスナビの CSV から入れる</legend><p class="meta" style="margin-top:0">${INFO&&INFO.platform?"ニッポークラウドからダウンロードした1日分の計測データ（measure_data_…csv）を「【アプリ】ベリーズ管理記録」フォルダ（中のフォルダでも可）に入れて「取得」を押すと、1号棟は「１」、4号棟は「２」のファイルを探して":"ニッポークラウドからダウンロードした1日分の計測データ（measure_data_…csv、1号棟・4号棟の2つ一緒でも可）を選ぶと、"}日射・気温・湿度・飽差・CO2 を計算して下の欄に入れます。夜間と日平均は、翌日の CSV も読み込むと入ります。</p><div class="bar">${INFO&&INFO.platform?`<button type="button" class="primary" id="eCsvGet">📥 ${md(date)} の CSV を取得</button><button type="button" id="eCsvAll">📥 フォルダの CSV をすべて取得</button>`:""}<button type="button" class="${INFO&&INFO.platform?"":"primary"}" id="eCsvBtn">📄 CSV を選んで読み込む</button><input type="file" id="eCsv" accept=".csv,text/csv" multiple hidden><span class="meta">ハウスナビアドバンス１ → ${esc(S.envHouses[0]||"")}、２ → ${esc(S.envHouses[1]||"")}</span></div><div id="eCsvMsg" class="meta"></div><div id="eCsvList"></div></fieldset>`+
+  `<fieldset><legend>ハウスナビの CSV から入れる</legend><p class="meta" style="margin-top:0">${INFO&&INFO.platform?"ニッポークラウドからダウンロードした1日分の計測データ（measure_data_…csv）を「【アプリ】ベリーズ管理記録」フォルダ（中のフォルダでも可）に入れて「取得」を押すと、1号棟は「１」、4号棟は「２」のファイルを探して":"ニッポークラウドからダウンロードした1日分の計測データ（measure_data_…csv、1号棟・4号棟の2つ一緒でも可）を選ぶと、"}日射・気温・湿度・飽差・CO2 を計算して下の欄に入れます。夜間と日平均は、翌日の CSV も読み込むと入ります。${INFO&&INFO.platform?"保存が終わった CSV は「ハウスナビCSV/取り込み済み」フォルダへ自動で移します（「取得」ボタンは移した後も探せます）。":""}</p><div class="bar">${INFO&&INFO.platform?`<button type="button" class="primary" id="eCsvGet">📥 ${md(date)} の CSV を取得</button><button type="button" id="eCsvAll">📥 フォルダの CSV をすべて取得</button><button type="button" id="eCsvArc">📦 取り込み済みの CSV を仕分ける</button>`:""}<button type="button" class="${INFO&&INFO.platform?"":"primary"}" id="eCsvBtn">📄 CSV を選んで読み込む</button><input type="file" id="eCsv" accept=".csv,text/csv" multiple hidden><span class="meta">ハウスナビアドバンス１ → ${esc(S.envHouses[0]||"")}、２ → ${esc(S.envHouses[1]||"")}</span></div><div id="eCsvMsg" class="meta"></div><div id="eCsvList"></div></fieldset>`+
   EGROUPS.map(([gname,its])=>`<fieldset><legend>${esc(house)}　${gname}</legend><div class="row">${its.map(([k,l,u])=>`<label>${gname==="日射"?"日射量":l} (${u})${inp(k,g(k))}</label>`).join("")}${gname==="気温"?`<label>DIF（日中−夜間）<span id="eDif" style="font-size:20px;font-weight:800;color:var(--ink);padding:10px 0"></span></label>`:""}</div></fieldset>`).join("")+
   `<fieldset><legend>メモ</legend><textarea data-p="memo">${esc(g("memo"))}</textarea></fieldset>`+saveBar(rec)+`<div id="eTrend"></div>`;
   cur={kind:"env",key:date+"_"+house,rec,host,extra:()=>({house}),reopen:()=>openEnv($("#inDate").value,house),
     after:()=>{const next=hs.find(h=>h!==house&&!find("env",monday($("#inDate").value)+"_"+h));openEnv($("#inDate").value,next||house);if(next)toast(`保存しました。続けて ${next} を入力できます`)},
     onDate:v=>{if(!v)return;if(!isDirty()||confirm("日付を変えると、その日の記録を開きます。入力中の内容は下書きに残ります。"))openEnv(v,house);else $("#inDate").value=date}};
   $("#eCsvBtn").onclick=()=>$("#eCsv").click();
+  if($("#eCsvArc"))$("#eCsvArc").onclick=()=>envCsvArchive(false);
   if($("#eCsvAll"))$("#eCsvAll").onclick=async()=>{
     const msg=$("#eCsvMsg"), btn=$("#eCsvAll");
     let files;try{files=await api("/api/navicsv/list")}catch(e){msg.innerHTML=`<span style="color:var(--bad)">取得できませんでした: ${esc(e.message)}</span>`;return}
