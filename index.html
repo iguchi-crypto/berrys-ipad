@@ -285,7 +285,7 @@ function mergeSettings(saved){
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2600)}
 // ================= この iPad の中の保存（IndexedDB）。今までのサーバーの代わり =================
 // しくみは今までと同じ: 1回の保存 = 1つの版。上書きせずに版を足し、一番新しい版を表示します。
-const APP_VER="2026.12.22-1";
+const APP_VER="2026.12.23-1";
 const BUILTIN_IMPORTS=[];
 const KINDS={kansui:r=>r.date,ec:r=>r.date+"_"+r.house,growth:r=>"w"+r.week+"_"+r.house,weather:r=>r.date,env:r=>r.date+"_"+r.house,machine:r=>r.date,calib:r=>r.date+"_"+r.lid,chlorine:r=>r.date+"_"+r.lid,fert:r=>"f"+r.lid,recipe:r=>"r"+r.lid,cost:r=>"c"+r.lid,draft:r=>r.dkey};
 const DB={db:null,recs:[],sets:[]};
@@ -1750,7 +1750,7 @@ function renderSettings(keep){
     <div class="bkup"><button class="primary" id="btnExport">⬆ 書き出し</button><button id="btnImport">⬇ 読み込み</button></div>
     <input type="file" id="fileImport" accept=".json,application/json" hidden>
     <details><summary class="meta">使い方</summary><div class="meta" style="line-height:1.8">
-      <b>書き出し</b>: 押すと共有の画面が出ます。「"ファイル"に保存」→「OneDrive」→「ベリーズ管理記録」→「<b>iPad取り込み</b>」フォルダを選んで「保存」。パソコン版の「設定」に「まだ取り込んでいないファイル」として出て、取り込むと「取り込み済み」フォルダへ移ります（消えません）。<br>
+      <b>書き出し</b>: 押すと共有の画面が出ます。「"ファイル"に保存」→「OneDrive」→「000山西共有」→「! belizeアプリ」→「ベリーズ管理記録」→「<b>iPad取り込み</b>」フォルダを選んで「保存」。パソコン版の「設定」に「まだ取り込んでいないファイル」として出て、取り込むと「取り込み済み」フォルダへ移ります（消えません）。<br>
       <b>読み込み</b>: 押して、書き出したファイル（ベリーズ記録_日付.json）を選びます。今の記録は消えず、足りない分だけが入ります。別の iPad の記録をまとめるときにも使えます。<br>
       <b>パソコン版からの引っ越し</b>: パソコン版の「設定」→「iPad版へ移すファイルを書き出す」で作ったファイルを、ここで読み込みます。
     </div></details>
