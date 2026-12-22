@@ -285,7 +285,7 @@ function mergeSettings(saved){
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2600)}
 // ================= この iPad の中の保存（IndexedDB）。今までのサーバーの代わり =================
 // しくみは今までと同じ: 1回の保存 = 1つの版。上書きせずに版を足し、一番新しい版を表示します。
-const APP_VER="2026.12.23-2";
+const APP_VER="2026.12.23-3";
 const BUILTIN_IMPORTS=[];
 const KINDS={kansui:r=>r.date,ec:r=>r.date+"_"+r.house,growth:r=>"w"+r.week+"_"+r.house,weather:r=>r.date,env:r=>r.date+"_"+r.house,machine:r=>r.date,calib:r=>r.date+"_"+r.lid,chlorine:r=>r.date+"_"+r.lid,fert:r=>"f"+r.lid,recipe:r=>"r"+r.lid,cost:r=>"c"+r.lid,draft:r=>r.dkey};
 const DB={db:null,recs:[],sets:[]};
@@ -800,7 +800,15 @@ function openGrowth(house,week){
     const items=[["葉数（累計）",f(o.cum,1)+" 枚/株"],["葉数（現在）",f(o.nowL,1)+" 枚/株"],["葉数増加スピード",f(o.speed,3)+" 枚/日"],["葉面積増加スピード",f(o.aSpeed,1)+" ㎠/日"],["葉面積（累計）",f(o.area,0)+" ㎠"],["株あたり葉面積",f(o.perPlant,0)+" ㎠"],["LAI",f(o.lai,2)]];
     $("#gCalc").innerHTML=items.map(x=>`<dl class="card"><dt>${x[0]}</dt><dd>${x[1]}</dd></dl>`).join("");
   };
-  cur.check=()=>{const e=[];host.querySelectorAll("input[inputmode=decimal]").forEach(el=>{const x=rangeCheck(el,GITEMS.find(it=>el.dataset.p.split(".")[1]===it.k).label+"（"+(+el.dataset.p.split(".")[2]+1)+"株目）",null);if(x)e.push(x)});return e};
+  cur.check=()=>{const e=[];host.querySelectorAll("input[inputmode=decimal]").forEach(el=>{const x=rangeCheck(el,GITEMS.find(it=>el.dataset.p.split(".")[1]===it.k).label+"（"+(+el.dataset.p.split(".")[2]+1)+"株目）",null);if(x)e.push(x)});
+    if(![...host.querySelectorAll("input[inputmode=decimal]")].some(el=>el.value.trim()!==""))e.push({el:$("#gWeek"),msg:"値が1つも入っていません",hard:true});
+    // 週の番号と日付が合っているか（iPad で 1週目のまま保存してしまう、などを防ぐ）
+    const dt=$("#inDate").value;
+    if(dt){const bad=list.filter(r=>r.week!==week&&r.date&&((r.week<week&&r.date>=dt)||(r.week>week&&r.date<=dt))).sort((a,b)=>a.week-b.week);
+      if(bad.length){const near=list.filter(r=>r.week!==week&&r.date&&r.date<dt).sort((a,b)=>b.date.localeCompare(a.date))[0];
+        e.push({el:$("#gWeek"),msg:`${week}週目になっていますが、${bad[0].week}週目が ${md(bad[0].date)} に入っています。${near?`前回は ${md(near.date)} の ${near.week}週目なので、${near.week+Math.max(1,Math.round((new Date(dt)-new Date(near.date))/6048e5))}週目ではありませんか？`:"週の番号を確かめてください。"}`})}
+      if(rec&&rec.date&&Math.abs(new Date(dt)-new Date(rec.date))>3*864e5)e.push({el:$("#gWeek"),msg:`${week}週目には ${md(rec.date)} の記録がすでにあります。このまま保存すると上書きになります`})}
+    return e};
   draftSetup(host);cur.recalc();
   $("#gTrend").innerHTML=`<h3>推移グラフ（1号棟・4号棟）</h3>${growthCharts()}<h3>${esc(house)} の推移（表）</h3><div class="scroll">${growthMatrix(house)}</div>`;
   $("#gTrend").querySelectorAll("th[data-w]").forEach(th=>th.onclick=()=>openGrowth(house,+th.dataset.w));
