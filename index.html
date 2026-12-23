@@ -285,7 +285,7 @@ function mergeSettings(saved){
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2600)}
 // ================= この iPad の中の保存（IndexedDB）。今までのサーバーの代わり =================
 // しくみは今までと同じ: 1回の保存 = 1つの版。上書きせずに版を足し、一番新しい版を表示します。
-const APP_VER="2026.12.23-9";
+const APP_VER="2026.12.23-10";
 const BUILTIN_IMPORTS=[];
 const KINDS={kansui:r=>r.date,ec:r=>r.date+"_"+r.house,growth:r=>"w"+r.week+"_"+r.house,weather:r=>r.date,env:r=>r.date+"_"+r.house,machine:r=>r.date,calib:r=>r.date+"_"+r.lid,chlorine:r=>r.date+"_"+r.lid,fert:r=>"f"+r.lid,recipe:r=>"r"+r.lid,cost:r=>"c"+r.lid,draft:r=>r.dkey};
 const DB={db:null,recs:[],sets:[]};
@@ -1219,11 +1219,11 @@ async function envCsvArchive(quiet){
   for(const f of files){
     const m=f.name.match(/^measure_data_(.+?)_\d{12}_to_/i),house=m?csvHouseOf(m[1]):null;if(!house){wait.push(f);continue}
     let ok=f.to<today();for(let d=f.from;ok&&d<=f.to;d=addDays(d,1))if(!find("env",d+"_"+house))ok=false;
-    const last=find("env",f.to+"_"+house);if(ok&&!(last&&String(last.data.tNight??"").trim()!==""))ok=false;
+    // 夜間の値はあとから「取得」でも計算できる（取り込み済みフォルダの CSV も探す）ので、記録がそろえば移す
     (ok?done:wait).push(f)}
-  if(!done.length){if(!quiet&&msg)msg.innerHTML=`取り込みが終わった CSV はありません（${wait.length} 個は、まだ使う日があるのでそのままにしています）。`;return}
+  if(!done.length){if(!quiet&&msg)msg.innerHTML=`取り込みが終わった CSV はありません（${wait.length} 個は、まだ環境確認の記録がない日があるのでそのままにしています）。`;return}
   let r;try{r=await api("/api/navicsv/archive",{rels:done.map(f=>f.rel)})}catch(e){if(msg)msg.innerHTML=`<span class="ng">仕分けできませんでした: ${esc(e.message)}</span>`;return}
-  const t=`📦 ${r.moved.length} 個の CSV を「ハウスナビCSV/取り込み済み」フォルダへ移しました。`+(wait.length?`${wait.length} 個は、まだ使う日（翌日の CSV で夜間を計算するなど）があるので残しています。`:"")+(r.ng.length?`<br><span class="ng">移せなかった: ${esc(r.ng.join(" / "))}</span>`:"");
+  const t=`📦 ${r.moved.length} 個の CSV を「ハウスナビCSV/取り込み済み」フォルダへ移しました。`+(wait.length?`${wait.length} 個は、まだ環境確認の記録がない日（または今日の分）があるので残しています。`:"")+(r.ng.length?`<br><span class="ng">移せなかった: ${esc(r.ng.join(" / "))}</span>`:"");
   if(msg)msg.innerHTML=(quiet&&msg.innerHTML?msg.innerHTML+"<br>":"")+t;toast(`${r.moved.length} 個の CSV を取り込み済みへ移しました`);
 }
 // CSV から計算した値を、空いている欄にだけ入れる (保存済みの値は変えない)
