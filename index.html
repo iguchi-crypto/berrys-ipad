@@ -285,7 +285,7 @@ function mergeSettings(saved){
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2600)}
 // ================= この iPad の中の保存（IndexedDB）。今までのサーバーの代わり =================
 // しくみは今までと同じ: 1回の保存 = 1つの版。上書きせずに版を足し、一番新しい版を表示します。
-const APP_VER="2026.12.23-11";
+const APP_VER="2026.12.24-1";
 const BUILTIN_IMPORTS=[];
 const KINDS={kansui:r=>r.date,ec:r=>r.date+"_"+r.house,growth:r=>"w"+r.week+"_"+r.house,weather:r=>r.date,env:r=>r.date+"_"+r.house,machine:r=>r.date,calib:r=>r.date+"_"+r.lid,chlorine:r=>r.date+"_"+r.lid,fert:r=>"f"+r.lid,recipe:r=>"r"+r.lid,cost:r=>"c"+r.lid,draft:r=>r.dkey};
 const DB={db:null,recs:[],sets:[]};
@@ -1243,11 +1243,16 @@ function openEnv(date,house){
   `<div class="sub"><div class="tabs" id="eTabs">${hs.map(h=>`<button data-h="${esc(h)}" aria-pressed="${h===house}">${esc(h)}${find("env",date+"_"+h)?" ✓":""}</button>`).join("")}</div><span class="meta">その日の日報の値を入れてください。</span></div><div id="eMiss"></div>`+
   `<fieldset><legend>ハウスナビの CSV から入れる</legend><p class="meta" style="margin-top:0">${INFO&&INFO.platform?"ニッポークラウドからダウンロードした1日分の計測データ（measure_data_…csv）を「【アプリ】ベリーズ管理記録」フォルダ（中のフォルダでも可）に入れて「取得」を押すと、1号棟は「１」、4号棟は「２」のファイルを探して":"ニッポークラウドからダウンロードした1日分の計測データ（measure_data_…csv、1号棟・4号棟の2つ一緒でも可）を選ぶと、"}日射・気温・湿度・飽差・CO2 を計算して下の欄に入れます。夜間と日平均は、翌日の CSV も読み込むと入ります。${INFO&&INFO.platform?"保存が終わった CSV は「ハウスナビCSV/取り込み済み」フォルダへ自動で移します（「取得」ボタンは移した後も探せます）。":""}</p><div class="bar">${INFO&&INFO.platform?`<button type="button" class="primary" id="eCsvGet">📥 ${md(date)} の CSV を取得</button><button type="button" id="eCsvAll">📥 フォルダの CSV をすべて取得</button><button type="button" id="eCsvArc">📦 取り込み済みの CSV を仕分ける</button>`:""}<button type="button" class="${INFO&&INFO.platform?"":"primary"}" id="eCsvBtn">📄 CSV を選んで読み込む</button><input type="file" id="eCsv" accept=".csv,text/csv" multiple hidden><span class="meta">ハウスナビアドバンス１ → ${esc(S.envHouses[0]||"")}、２ → ${esc(S.envHouses[1]||"")}</span></div><div id="eCsvMsg" class="meta"></div><div id="eCsvList"></div></fieldset>`+
   EGROUPS.map(([gname,its])=>`<fieldset><legend>${esc(house)}　${gname}</legend><div class="row">${its.map(([k,l,u])=>`<label>${gname==="日射"?"日射量":l} (${u})${inp(k,g(k))}</label>`).join("")}${gname==="気温"?`<label>DIF（日中−夜間）<span id="eDif" style="font-size:20px;font-weight:800;color:var(--ink);padding:10px 0"></span></label>`:""}</div></fieldset>`).join("")+
-  `<fieldset><legend>メモ</legend><textarea data-p="memo">${esc(g("memo"))}</textarea></fieldset>`+saveBar(rec)+`<div id="eTrend"></div>`;
+  `<fieldset><legend>メモ</legend><textarea data-p="memo">${esc(g("memo"))}</textarea></fieldset>`+saveBar(rec)+
+  `<fieldset style="margin-top:22px"><legend>🏠 ハウスの動き（断面図）</legend><p class="meta" style="margin-top:0">ハウスナビの CSV（1分ごと）から、天窓・カーテン・暖房・CO2・かん水の動きを断面図で見られます。時間の棒を左右に動かしてください。</p>
+  <div class="bar">${INFO&&INFO.platform?`<button type="button" class="primary" id="hvGo">${md(date)} の ${esc(house)} の動きを見る</button>`:""}<button type="button" ${INFO&&INFO.platform?'class="small"':'class="primary"'} id="hvPick">CSV を選んで見る</button><input type="file" id="hvFile" accept=".csv,text/csv" hidden></div><div id="hvBox"></div></fieldset>`+
+  `<div id="eTrend"></div>`;
   cur={kind:"env",key:date+"_"+house,rec,host,extra:()=>({house}),reopen:()=>openEnv($("#inDate").value,house),
     after:()=>{const next=hs.find(h=>h!==house&&!find("env",monday($("#inDate").value)+"_"+h));openEnv($("#inDate").value,next||house);if(next)toast(`保存しました。続けて ${next} を入力できます`)},
     onDate:v=>{if(!v)return;if(!isDirty()||confirm("日付を変えると、その日の記録を開きます。入力中の内容は下書きに残ります。"))openEnv(v,house);else $("#inDate").value=date}};
   $("#eCsvBtn").onclick=()=>$("#eCsv").click();
+  hvStop();if($("#hvGo"))$("#hvGo").onclick=()=>hvLoad(date,house);
+  $("#hvPick").onclick=()=>$("#hvFile").click();$("#hvFile").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)hvLoad(date,house,f)};
   if($("#eCsvArc"))$("#eCsvArc").onclick=()=>envCsvArchive(false);
   if($("#eCsvAll"))$("#eCsvAll").onclick=async()=>{
     const msg=$("#eCsvMsg"), btn=$("#eCsvAll");
@@ -1293,6 +1298,135 @@ function openEnv(date,house){
   envTrend(date,house);envMissing(date,house);
   envCsvFill(host,date,house);
   envCsvList();
+}
+// ================= ハウスの動き（断面図） =================
+// ハウスナビの CSV（1分ごと）から、天窓・カーテン・暖房・CO2・かん水の動きを断面図で見る。時間の棒を左右に動かすとパラパラ漫画のように動く
+const HV={data:null,i:0,timer:null,speed:10};
+function hvParse(text,date){
+  const lines=text.replace(/^\uFEFF/,"").split(/\r?\n/).filter(l=>l.trim());
+  const h=csvSplit(lines[0]).map(x=>x.trim()), ix=re=>h.findIndex(x=>re.test(x));
+  const C={temp:ix(/^温度\(/),rh:ix(/^相対湿度/),co2:ix(/^CO2濃度/),vpd:ix(/^飽差\(/),sr:ix(/^日射 \(補正後\)/),out:ix(/^外気温度/),wd:ix(/^風向/),ws:ix(/^風速/),rain:ix(/^雨 ON/),
+    heatSet:ix(/^暖房設定/),ventSet:ix(/^換気温度設定/),keep:ix(/^保温 開度/),shade:ix(/^遮光 開度/),skL:ix(/^側窓左 開度/),skR:ix(/^側窓右 開度/),
+    h1:ix(/^加温1 ON/),h2:ix(/^加温2 ON/),c2:ix(/^CO2 ON\/OFF/),irr:ix(/^かん水 ON/),alarm:ix(/^警報 ON/),
+    fuel:ix(/^重油使用量/),kero:ix(/^灯油使用量/),heatMin:ix(/^加温積算時間/),irrN:ix(/^かん水回数/)};
+  const vents=["A","B","C"].map(s=>({s,L:ix(new RegExp("^"+s+"左 開度")),R:ix(new RegExp("^"+s+"右 開度"))})).filter(v=>v.L>=0||v.R>=0);
+  const ext=[];for(let k=1;k<=8;k++){const i=ix(new RegExp("^拡張"+k+" ON"));if(i>=0)ext.push({k,i})}
+  const iD=ix(/日時/);if(iD<0||C.temp<0)throw new Error("ハウスナビの計測データではありません");
+  const want=date.replace(/-/g,"/").replace(/\/0/g,"/");
+  const num=(r,i)=>{if(i<0)return null;const s=(r[i]||"").trim();if(s===""||s==="-")return null;const n=+s;return isFinite(n)?n:null};
+  const rows=[];
+  for(const line of lines.slice(1)){const r=csvSplit(line),m=String(r[iD]).match(/(\d{4})\/(\d{1,2})\/(\d{1,2})\s+(\d{1,2}):(\d{2})/);if(!m)continue;
+    if(`${m[1]}-${m[2].padStart(2,"0")}-${m[3].padStart(2,"0")}`!==date)continue;
+    const o={t:+m[4]*60+ +m[5]};for(const k in C)o[k]=num(r,C[k]);o.v=vents.map(v=>({s:v.s,L:num(r,v.L),R:num(r,v.R)}));o.ext=ext.map(e=>({k:e.k,on:num(r,e.i)===1}));rows.push(o)}
+  if(!rows.length)throw new Error(`${md(date)} の行がありません`);
+  return {rows,vents:vents.map(v=>v.s),ext:ext.map(e=>e.k).filter(k=>rows.some(r=>r.ext.find(x=>x.k===k).on))};
+}
+const hvTime=t=>`${Math.floor(t/60)}:${String(t%60).padStart(2,"0")}`;
+const hvF=(v,d=1)=>v==null?"—":(+v).toFixed(d);
+function hvSVG(o,D){
+  const W=760,G=300,E=150,Rg=82,X0=70,X1=690,nS=Math.max(1,D.vents.length||3),sw=(X1-X0)/nS;
+  const sun=o.sr??0, day=sun>5, sky=day?`hsl(205,${40+Math.min(40,sun/12)}%,${Math.min(88,62+sun/25)}%)`:"#1f2a44";
+  const pct=v=>v==null||v<0?0:Math.max(0,Math.min(100,v));
+  let g=`<rect x="0" y="0" width="${W}" height="${G}" fill="${sky}"/><rect x="0" y="${G}" width="${W}" height="60" fill="light-dark(#8a6b4a,#4a3a2a)"/>`;
+  // 太陽・日射 / 月
+  g+=day?`<circle cx="60" cy="48" r="${14+Math.min(16,sun/40)}" fill="#ffd54a" opacity="${Math.min(1,.45+sun/600)}"/><text x="60" y="104" text-anchor="middle" font-size="13" fill="#222">日射 ${hvF(sun,0)} W/㎡</text>`
+        :`<circle cx="60" cy="48" r="14" fill="#f4f1d0"/><circle cx="68" cy="43" r="12" fill="${sky}"/>`;
+  // 雨
+  if(o.rain===1)for(let k=0;k<26;k++){const x=(k*37)%W,y=(k*53)%130+10;g+=`<line x1="${x}" y1="${y}" x2="${x-4}" y2="${y+12}" stroke="#9cc3ff" stroke-width="2"/>`}
+  // 風
+  if(o.ws!=null){const a=(o.wd??0)*Math.PI/180;g+=`<g transform="translate(${W-70},50)"><circle r="26" fill="none" stroke="${day?"#555":"#ccd"}" stroke-dasharray="3 3"/><text y="-30" text-anchor="middle" font-size="11" fill="${day?"#333":"#dde"}">北</text><line x1="${-Math.sin(a)*22}" y1="${Math.cos(a)*22*-1}" x2="${Math.sin(a)*22*-1+0}" y2="${Math.cos(a)*22}" stroke="${day?"#1565c0":"#9fc6ff"}" stroke-width="${2+Math.min(5,o.ws)}" marker-end="url(#hvArrow)"/><text y="44" text-anchor="middle" font-size="13" fill="${day?"#222":"#eef"}">風 ${hvF(o.ws)} m/s</text></g>`}
+  // ハウス本体
+  const spans=D.vents.length?D.vents:["A","B","C"];
+  let roof="";
+  spans.forEach((s,k)=>{const a=X0+sw*k,b=a+sw,m=(a+b)/2,v=o.v.find(x=>x.s===s)||{};
+    roof+=`<polygon points="${a},${E} ${m},${Rg} ${b},${E}" fill="rgba(220,240,255,.35)" stroke="#9fb3c8" stroke-width="2"/>`;
+    // 天窓: 棟で蝶番、開度に合わせて下の端が持ち上がる。-1（位置なし）は閉として描く
+    const th=Math.atan2(E-Rg,sw/2), len=sw*0.3;
+    const vent=(side,val)=>{const p=pct(val),dir=side==="L"?-1:1,a=th-(p/100)*(th+0.55);
+      const cx=m+dir*len*Math.cos(th),cy=Rg+len*Math.sin(th),ox=m+dir*len*Math.cos(a),oy=Rg+len*Math.sin(a);
+      const col=p>0?"#2e7d32":"#455a64";
+      return `${p>0?`<polygon points="${m},${Rg} ${cx},${cy} ${ox},${oy}" fill="rgba(255,255,255,.55)"/>${[0,1].map(j=>`<path d="M${(cx+ox)/2+dir*6},${(cy+oy)/2-4-j*10} q${dir*8},-6 ${dir*2},-14" stroke="rgba(255,255,255,.8)" stroke-width="2" fill="none"/>`).join("")}`:""}<line x1="${m}" y1="${Rg}" x2="${ox}" y2="${oy}" stroke="${col}" stroke-width="6" stroke-linecap="round"/>`};
+    const lab=x=>x==null||x<0?"閉":pct(x)+"%";
+    roof+=`<text x="${m}" y="${Rg-12}" text-anchor="middle" font-size="12" font-weight="700" fill="${day?"#1b3a1f":"#cfe8d2"}">天窓${s}　左 ${lab(v.L)} ／ 右 ${lab(v.R)}</text>`;
+    roof+=vent("L",v.L)+vent("R",v.R);
+  });
+  g+=`<rect x="${X0}" y="${E}" width="${X1-X0}" height="${G-E}" fill="rgba(230,246,255,.28)" stroke="#9fb3c8" stroke-width="2"/>`+roof;
+  spans.forEach((s,k)=>{const a=X0+sw*k;if(k)g+=`<line x1="${a}" y1="${E}" x2="${a}" y2="${G}" stroke="#9fb3c8" stroke-width="2"/>`;g+=`<text x="${a+sw/2}" y="${E-6}" text-anchor="middle" font-size="11" fill="${day?"#456":"#aab"}">${s}</text>`});
+  // 側窓
+  const side=(x,val,lab)=>{if(val==null||val<0)return "";const p=pct(val);return `<rect x="${x-5}" y="${G-80}" width="10" height="${70*(1-p/100)}" fill="#607d8b"/><text x="${x}" y="${G-86}" text-anchor="middle" font-size="11" fill="#345">${lab} ${p}%</text>`};
+  g+=side(X0,o.skL,"側窓左")+side(X1,o.skR,"側窓右");
+  // 保温カーテン（開度0 = 閉じて張っている）・遮光カーテン
+  const curtain=(y,val,col,lab,pat)=>{if(val==null||val<0)return "";const p=pct(val),cover=(X1-X0)*(1-p/100);
+    return `<rect x="${X0}" y="${y}" width="${X1-X0}" height="9" fill="none" stroke="${col}" stroke-opacity=".45" stroke-dasharray="4 4"/>${cover>1?`<rect x="${X0}" y="${y}" width="${cover}" height="9" fill="${pat}" stroke="${col}"/>`:""}<text x="${X0+6}" y="${y+22}" font-size="12" font-weight="700" fill="${day?"#3e2723":"#f3e5d8"}">${lab} 開度 ${p}%</text>`};
+  g+=curtain(E+5,o.keep,"#8d6e63","保温カーテン","rgba(141,110,99,.8)")+curtain(E+30,o.shade,"#37474f","遮光カーテン","url(#hvShade)");
+  // 畝・株
+  for(let k=0;k<6;k++){const x=X0+40+k*((X1-X0-80)/5);g+=`<rect x="${x-22}" y="${G-34}" width="44" height="14" rx="3" fill="#6d4c41"/>`+[ -12,0,12].map(d=>`<path d="M${x+d},${G-34} q-7,-16 0,-24 q7,8 0,24" fill="#2e7d32"/><circle cx="${x+d+5}" cy="${G-28}" r="3.2" fill="#d32f2f"/>`).join("");
+    if(o.irr===1)for(let j=0;j<3;j++)g+=`<circle cx="${x-12+j*12}" cy="${G-14+((o.t*7+j*5)%9)}" r="2.6" fill="#1e88e5"/>`}
+  if(o.irr===1)g+=`<text x="${X0+8}" y="${G+18}" font-size="13" font-weight="700" fill="#e3f2fd">💧 かん水 ON</text>`;
+  // 暖房機 1・2
+  const heater=(x,on,n)=>`<g transform="translate(${x},${G-78})"><rect width="44" height="40" rx="5" fill="${on?"#ef6c00":"#78909c"}"/><text x="22" y="16" text-anchor="middle" font-size="11" fill="#fff" font-weight="700">暖房${n}</text><text x="22" y="32" text-anchor="middle" font-size="12" fill="#fff">${on?"ON":"OFF"}</text>${on?`<path d="M14,0 q-6,-12 2,-20 q0,8 6,10 q2,-8 -2,-14 q12,8 6,24 z" fill="#ffb300"/><path d="M48,10 q14,-4 26,4" stroke="#ff8a65" stroke-width="3" fill="none" stroke-dasharray="5 4"/>`:""}</g>`;
+  g+=heater(X0+12,o.h1===1,1)+heater(X0+62,o.h2===1,2);
+  // CO2
+  g+=`<g transform="translate(${X1-62},${G-78})"><rect width="48" height="40" rx="5" fill="${o.c2===1?"#00897b":"#78909c"}"/><text x="24" y="16" text-anchor="middle" font-size="11" fill="#fff" font-weight="700">CO2</text><text x="24" y="32" text-anchor="middle" font-size="12" fill="#fff">${o.c2===1?"ON":"OFF"}</text>${o.c2===1?[0,1,2].map(j=>`<circle cx="${10+j*14}" cy="${-8-((o.t+j*3)%6)*3}" r="${5+j}" fill="#80cbc4" opacity=".7"/>`).join(""):""}</g>`;
+  // 室内の値
+  const box=(x,y,lines)=>`<g transform="translate(${x},${y})"><rect width="170" height="${12+lines.length*20}" rx="8" fill="rgba(255,255,255,.88)" stroke="#b0bec5"/>${lines.map((l,i)=>`<text x="10" y="${24+i*20}" font-size="14" fill="#222">${l}</text>`).join("")}</g>`;
+  g+=box(W/2-85,E+38,[`🌡 室温 <tspan font-weight="800" font-size="17">${hvF(o.temp)}℃</tspan>`,`💧 湿度 ${hvF(o.rh,0)}%　飽差 ${hvF(o.vpd)}`,`CO2 ${hvF(o.co2,0)} ppm`]);
+  g+=`<text x="${W-150}" y="${G+22}" font-size="13" fill="#fff">外気 ${hvF(o.out)}℃</text><text x="${W/2}" y="${G+22}" text-anchor="middle" font-size="12" fill="#fff">設定: 暖房 ${hvF(o.heatSet)}℃ ／ 換気 ${hvF(o.ventSet)}℃</text>`;
+  if(o.alarm===1)g+=`<text x="${W/2}" y="30" text-anchor="middle" font-size="18" font-weight="800" fill="#ff1744">⚠ 警報</text>`;
+  return `<svg viewBox="0 0 ${W} 360" style="width:100%;height:auto;display:block;border-radius:10px" role="img" aria-label="ハウスの断面図 ${hvTime(o.t)}"><defs><marker id="hvArrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${day?"#1565c0":"#9fc6ff"}"/></marker><pattern id="hvShade" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="rgba(55,71,79,.35)"/><line x1="0" y1="0" x2="0" y2="6" stroke="#37474f" stroke-width="2"/></pattern></defs>${g}</svg>`;
+}
+// 1日の帯グラフ（温度の線と、暖房・CO2・かん水・天窓の帯）。押す・なぞると時刻が動く
+function hvStrip(D){
+  const W=760,H=150,L=60,R=10,rows=D.rows,x=t=>L+t/1440*(W-L-R);
+  const tmin=Math.min(...rows.map(r=>Math.min(r.temp??99,r.out??99))), tmax=Math.max(...rows.map(r=>Math.max(r.temp??-99,r.out??-99))), y0=8,y1=62;
+  const lo2=Math.floor(tmin/5)*5, hi2=Math.ceil(tmax/5)*5||lo2+5, yT=v=>y1-(v-lo2)/(hi2-lo2||1)*(y1-y0);
+  const line=(k,c,wid)=>`<polyline fill="none" stroke="${c}" stroke-width="${wid}" points="${rows.filter(r=>r[k]!=null).map(r=>x(r.t).toFixed(1)+","+yT(r[k]).toFixed(1)).join(" ")}"/>`;
+  const band=(y,lab,on,c)=>{let s="",a=null;rows.forEach((r,i)=>{const o=on(r);if(o&&a==null)a=r.t;if((!o||i===rows.length-1)&&a!=null){s+=`<rect x="${x(a)}" y="${y}" width="${Math.max(1,x(r.t)-x(a))}" height="12" fill="${c}"/>`;a=null}});return `<text x="${L-6}" y="${y+10}" text-anchor="end" font-size="11" fill="var(--ink)">${lab}</text><rect x="${L}" y="${y}" width="${W-L-R}" height="12" fill="var(--hl)"/>${s}`};
+  const ventAvg=r=>{const v=r.v.flatMap(z=>[z.L,z.R]).filter(z=>z!=null&&z>=0);return v.length?v.reduce((a,b)=>a+b,0)/v.length:0};
+  let g=`<text x="${L-6}" y="${y0+8}" text-anchor="end" font-size="11" fill="var(--mute)">${hi2}℃</text><text x="${L-6}" y="${y1}" text-anchor="end" font-size="11" fill="var(--mute)">${lo2}℃</text>`+line("out","#90a4ae",1.5)+line("temp","#d84315",2);
+  g+=band(70,"暖房",r=>r.h1===1||r.h2===1,"#ef6c00")+band(86,"CO2",r=>r.c2===1,"#00897b")+band(102,"かん水",r=>r.irr===1,"#1e88e5")+band(118,"天窓開",r=>ventAvg(r)>0,"#2e7d32")+band(134,"保温",r=>r.keep!=null&&r.keep>=0&&r.keep<100,"#8d6e63");
+  for(let hh=0;hh<=24;hh+=3)g+=`<text x="${x(hh*60)}" y="${H-1}" text-anchor="middle" font-size="10" fill="var(--mute)">${hh}</text>`;
+  return `<svg id="hvStrip" viewBox="0 0 ${W} ${H+8}" style="width:100%;height:auto;display:block;touch-action:none;cursor:ew-resize;user-select:none">${g}<line id="hvCur" x1="0" x2="0" y1="0" y2="${H-8}" stroke="var(--ink)" stroke-width="2"/><text x="${L}" y="${y0-0}" font-size="10" fill="#d84315">― 室温</text><text x="${L+50}" y="${y0}" font-size="10" fill="#90a4ae">― 外気</text></svg>`;
+}
+function hvShow(i){
+  const D=HV.data;if(!D)return;HV.i=Math.max(0,Math.min(D.rows.length-1,i));const o=D.rows[HV.i];
+  $("#hvPic").innerHTML=hvSVG(o,D);$("#hvClock").textContent=hvTime(o.t);$("#hvRange").value=HV.i;
+  const W=760,L=60,R=10,cx=L+o.t/1440*(W-L-R);const c=$("#hvCur");if(c){c.setAttribute("x1",cx);c.setAttribute("x2",cx)}
+  const ex=D.ext.map(k=>{const e=o.ext.find(z=>z.k===k);return `<span style="display:inline-block;padding:2px 8px;margin:2px;border-radius:6px;background:${e&&e.on?"var(--okc)":"var(--hl)"};color:${e&&e.on?"#fff":"var(--mute)"}">拡張${k} ${e&&e.on?"ON":"OFF"}</span>`}).join("");
+  $("#hvExt").innerHTML=ex?`<span class="meta">拡張出力: </span>${ex}`:"";
+}
+function hvStop(){if(HV.timer){clearInterval(HV.timer);HV.timer=null}const b=$("#hvPlay");if(b)b.textContent="▶ 再生"}
+function hvOpen(D,title){
+  hvStop();HV.data=D;
+  const el=$("#hvBox");
+  el.innerHTML=`<p style="margin:4px 0 8px"><b>${esc(title)}</b>　<span id="hvClock" style="font-size:26px;font-weight:800;font-variant-numeric:tabular-nums"></span></p>
+  <div id="hvPic"></div>
+  <div class="bar" style="margin:10px 0 4px;align-items:center"><button type="button" class="primary small" id="hvPlay">▶ 再生</button>
+   <label class="meta" style="display:flex;align-items:center;gap:6px;white-space:nowrap">速さ<select id="hvSpeed" style="width:auto;min-width:8.5em">${[[1,"1分/こま"],[5,"5分/こま"],[10,"10分/こま"],[30,"30分/こま"]].map(([v,l])=>`<option value="${v}" ${v===HV.speed?"selected":""}>${l}</option>`).join("")}</select></label>
+   <button type="button" class="small" id="hvPrev">◀ 1分</button><button type="button" class="small" id="hvNext">1分 ▶</button></div>
+  <input type="range" id="hvRange" min="0" max="${D.rows.length-1}" value="0" style="width:100%;height:36px">
+  ${hvStrip(D)}<div id="hvExt" style="margin-top:6px"></div>
+  <p class="meta" style="margin:6px 0 0">時間の棒（またはその下の帯）を左右に動かすと、その時刻のハウスの様子に変わります。天窓・カーテンの % は CSV の開度（天窓の -1 は「閉」として描いています）、暖房・CO2・かん水は ON/OFF です。帯の「保温」は開度が 100% 未満の時間です。</p>`;
+  const noon=D.rows.findIndex(r=>r.t>=720);hvShow(noon<0?0:noon);
+  $("#hvRange").oninput=e=>{hvStop();hvShow(+e.target.value)};
+  $("#hvPrev").onclick=()=>{hvStop();hvShow(HV.i-1)};$("#hvNext").onclick=()=>{hvStop();hvShow(HV.i+1)};
+  $("#hvSpeed").onchange=e=>{HV.speed=+e.target.value};
+  $("#hvPlay").onclick=()=>{if(HV.timer)return hvStop();if(HV.i>=D.rows.length-1)HV.i=0;$("#hvPlay").textContent="⏸ 止める";HV.timer=setInterval(()=>{if(!$("#hvPic")||HV.data!==D)return hvStop();if(HV.i>=D.rows.length-1)return hvStop();hvShow(HV.i+HV.speed)},120)};
+  const strip=$("#hvStrip"),seek=ev=>{const r=strip.getBoundingClientRect(),sx=(ev.clientX-r.left)/r.width*760,t=(sx-60)/(760-70)*1440;let best=0;D.rows.forEach((z,k)=>{if(Math.abs(z.t-t)<Math.abs(D.rows[best].t-t))best=k});hvStop();hvShow(best)};
+  let drag=false;strip.addEventListener("pointerdown",e=>{drag=true;strip.setPointerCapture(e.pointerId);seek(e)});strip.addEventListener("pointermove",e=>{if(drag)seek(e)});strip.addEventListener("pointerup",()=>drag=false);
+}
+async function hvLoad(date,house,file){
+  const el=$("#hvBox");el.innerHTML=`<p class="meta">読み込み中…</p>`;
+  try{
+    let text,name;
+    if(file){text=await readCSVFile(file);name=file.name}
+    let D=null;
+    if(file){const m=String(file.name).normalize("NFC").match(/measure_data_(.+?)_\d{12}_to_/);if(m)house=csvHouseOf(m[1]);
+      try{D=hvParse(text,date)}catch(e){const d0=(text.match(/\n(\d{4})\/(\d{1,2})\/(\d{1,2})/)||[]);if(!d0.length)throw e;date=`${d0[1]}-${d0[2].padStart(2,"0")}-${d0[3].padStart(2,"0")}`;D=hvParse(text,date)}}
+    else{const j=await api("/api/navicsv?dates="+date);const fs=(j.files||[]).filter(f=>{const m=String(f.name).normalize("NFC").match(/measure_data_(.+?)_\d{12}_to_/);return m&&csvHouseOf(m[1])===house});
+      for(const f of fs){try{const x=hvParse(f.text,date);if(!D||x.rows.length>D.rows.length)D=x}catch(e){}}
+      if(!D){el.innerHTML=`<p style="color:var(--bad)">${md(date)} の ${esc(house)} の CSV が見つかりません。ニッポークラウドからダウンロードして「ハウスナビCSV」フォルダに入れてください。</p>`;return}}hvOpen(D,`${md(date)}　${house}`);
+  }catch(e){el.innerHTML=`<p style="color:var(--bad)">表示できませんでした: ${esc(e.message)}</p>`}
 }
 // 足りないデータ: 直近14日（昨日まで）の号棟ごとの入力状況と、要る CSV を一覧にする
 const ENIGHT=["tAvg","tNight","rhNight","vpdNight"], EDAY=EITEMS.map(x=>x.k).filter(k=>!ENIGHT.includes(k));
