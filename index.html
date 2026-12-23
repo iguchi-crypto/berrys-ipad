@@ -285,7 +285,7 @@ function mergeSettings(saved){
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2600)}
 // ================= この iPad の中の保存（IndexedDB）。今までのサーバーの代わり =================
 // しくみは今までと同じ: 1回の保存 = 1つの版。上書きせずに版を足し、一番新しい版を表示します。
-const APP_VER="2026.12.23-3";
+const APP_VER="2026.12.23-4";
 const BUILTIN_IMPORTS=[];
 const KINDS={kansui:r=>r.date,ec:r=>r.date+"_"+r.house,growth:r=>"w"+r.week+"_"+r.house,weather:r=>r.date,env:r=>r.date+"_"+r.house,machine:r=>r.date,calib:r=>r.date+"_"+r.lid,chlorine:r=>r.date+"_"+r.lid,fert:r=>"f"+r.lid,recipe:r=>"r"+r.lid,cost:r=>"c"+r.lid,draft:r=>r.dkey};
 const DB={db:null,recs:[],sets:[]};
@@ -422,7 +422,7 @@ function show(v,opt){
   if(v==="home")renderHome();
   if(v==="kansui")openKansui(opt&&opt.date||homeDate());
   if(v==="ec")openEC(opt&&opt.date||homeDate(),opt&&opt.house);
-  if(v==="growth")openGrowth(opt&&opt.house,opt&&opt.week);
+  if(v==="growth")openGrowth(opt&&opt.house,opt&&opt.week,opt&&opt.mode);
   if(v==="weather")openWeather(opt&&opt.date||homeDate());
   if(v==="upkeep")openUpkeep();
   if(v==="machine")openMachine(opt&&opt.date||homeDate());
@@ -773,33 +773,62 @@ function ecTable(rows,h){
 }
 
 // ================= 生育調査 =================
-function openGrowth(house,week){
+function openGrowth(house,week,mode){
   house=house||LS.get("gHouse",S.growth.houses[0].name);
   const gh=S.growth.houses.find(x=>x.name===house)||S.growth.houses[0];house=gh.name;LS.set("gHouse",house);
+  mode=mode==="out"||mode==="in"?mode:LS.get("gMode","in");LS.set("gMode",mode);
   const list=recs("growth").filter(r=>r.house===house).sort((a,b)=>a.week-b.week);
-  if(!week)week=list.length?list[list.length-1].week+1:1;
+  const last=list.length?list[list.length-1]:null;
+  const host=$("#v-growth");
+  const modeTabs=`<div class="sub"><div class="tabs" id="gMode"><button data-m="in" aria-pressed="${mode==="in"}">✏️ 入力する</button><button data-m="out" aria-pressed="${mode==="out"}">📊 結果を見る</button></div></div>`;
+  const tabs=`<div class="sub"><span class="meta">号棟</span><div class="tabs" id="gTabs">${S.growth.houses.map(x=>`<button data-h="${esc(x.name)}" aria-pressed="${x.name===house}">${esc(x.name)}</button>`).join("")}</div></div>`;
+  const bindTop=()=>{
+    $("#gTabs").onclick=e=>{const b=e.target.closest("[data-h]");if(!b)return;if(isDirty()&&!confirm("入力中の内容は下書きに残ります。号棟を切り替えますか？"))return;openGrowth(b.dataset.h,null,mode)};
+    $("#gMode").onclick=e=>{const b=e.target.closest("[data-m]");if(!b||b.dataset.m===mode)return;if(isDirty()&&!confirm("入力中の内容は下書きに残ります。切り替えますか？"))return;openGrowth(house,week,b.dataset.m)};
+  };
+  const calcCards=o=>{const items=[["葉数（累計）",f(o.cum,1)+" 枚/株"],["葉数（現在）",f(o.nowL,1)+" 枚/株"],["葉数増加スピード",f(o.speed,3)+" 枚/日"],["葉面積増加スピード",f(o.aSpeed,1)+" ㎠/日"],["葉面積（累計）",f(o.area,0)+" ㎠"],["株あたり葉面積",f(o.perPlant,0)+" ㎠"],["LAI",f(o.lai,2)]];
+    return items.map(x=>`<dl class="card"><dt>${x[0]}</dt><dd>${x[1]}</dd></dl>`).join("")};
+
+  // ---------- 結果を見る ----------
+  if(mode==="out"){
+    cur=null;
+    const s=growthSeries(house);
+    if(!week||!s.some(o=>o.r.week===week))week=s.length?s[s.length-1].r.week:null;
+    const o=s.find(x=>x.r.week===week);
+    host.innerHTML=`<h2>生育調査の結果</h2>`+modeTabs+tabs+
+    (o?`<fieldset><legend>${esc(house)}　${week}週目（${md(o.r.date)}・${esc(o.r.user||"")}）の結果</legend>
+      <div class="row"><label>見る週<select id="gOutWeek" style="min-width:13em">${s.map(x=>`<option value="${x.r.week}" ${x.r.week===week?"selected":""}>${x.r.week}週目（${md(x.r.date)}）</option>`).join("")}</select></label></div>
+      <div class="cards">${calcCards(o)}</div>
+      <p class="meta">栽植密度 ${esc(gh.density)}（設定で変更できます）。葉面積 = 葉身長² × ${esc(S.growth.leafCoef)}。Numbers「平均値」と同じ計算です。</p>
+      <div class="bar"><button class="small" id="gEdit">✏️ この週の値を見る・直す</button></div></fieldset>`:`<div class="empty">${esc(house)} の記録はまだありません。「✏️ 入力する」から入れてください。</div>`)+
+    `<h3>推移グラフ（1号棟・4号棟）</h3>${growthCharts()}<h3>${esc(house)} の推移（表）</h3><p class="meta">週の見出しを押すと、その週の結果を上に出します。</p><div class="scroll">${growthMatrix(house)}</div>
+    <div class="bar" style="margin-top:20px"><button id="btnBack">ホームへ戻る</button></div>`;
+    bindTop();
+    $("#btnBack").onclick=()=>show("home");
+    if($("#gOutWeek"))$("#gOutWeek").onchange=e=>openGrowth(house,+e.target.value,"out");
+    if($("#gEdit"))$("#gEdit").onclick=()=>openGrowth(house,week,"in");
+    host.querySelectorAll("th[data-w]").forEach(th=>th.onclick=()=>{openGrowth(house,+th.dataset.w,"out");scrollTo(0,0)});
+    return;
+  }
+
+  // ---------- 入力する ----------
+  if(!week)week=last?last.week+1:1;
   const rec=list.find(r=>r.week===week)||null, n=Math.max(1,Math.min(12,num(S.growth.plants)||6));
   const d=rec?rec.data:{}; const g=x=>getPath(d,x);
-  const tabs=`<div class="tabs" id="gTabs">${S.growth.houses.map(x=>`<button data-h="${esc(x.name)}" aria-pressed="${x.name===house}">${esc(x.name)}</button>`).join("")}</div>`;
-  const host=$("#v-growth");
-  host.innerHTML=headerBlock("生育調査（週1回・号棟ごと）",rec?rec.date:homeDate(),rec?rec.user:LS.get("user",""),
-    `<label>何週目<select id="gWeek">${Array.from({length:Math.max(week,list.length?list[list.length-1].week+1:1)+0},(_,i)=>i+1).map(w=>`<option value="${w}" ${w===week?"selected":""}>${w}週目${list.some(r=>r.week===w)?" ✓":""}</option>`).join("")}</select></label>`)+
-  `<div class="sub">${tabs}</div>
-  <fieldset><legend>${esc(house)}　${week}週目</legend><div class="scroll"><table class="in gr"><thead><tr><th>項目</th><th>単位</th>${Array.from({length:n},(_,j)=>`<th>${j+1}株目</th>`).join("")}<th>平均</th></tr></thead><tbody>
+  const weekOpts=Array.from({length:Math.max(week,last?last.week+1:1)},(_,i)=>i+1).map(w=>{const r=list.find(x=>x.week===w);return `<option value="${w}" ${w===week?"selected":""}>${w}週目${r?`（${md(r.date)} 入力済み）`:""}</option>`}).join("");
+  const hint=rec?`<b>${week}週目は入力済みです</b>（${md(rec.date)}・${esc(rec.user||"")}）。値を直して「保存する」を押すと上書きされます。`
+    :last?`前回は <b>${last.week}週目（${md(last.date)}）</b>です。新しい調査なら <b>${last.week+1}週目</b> を選んでください。`:"最初の調査は 1週目です。";
+  host.innerHTML=`<h2>生育調査の入力（週1回・号棟ごと）</h2>`+modeTabs+tabs+
+    headerBlock("",rec?rec.date:homeDate(),rec?rec.user:LS.get("user",""),`<label>何週目<select id="gWeek" style="min-width:14em">${weekOpts}</select></label>`).replace(/^<h2><\/h2>/,"").replace("<legend>基本</legend>",`<legend>${esc(house)} の調査日・入力者・週</legend>`).replace(">日付<",">調査した日<")+
+  `<p class="meta" id="gHint" style="margin:-6px 0 14px">${hint}</p>
+  <fieldset><legend>${esc(house)}　${week}週目の測定値</legend><div class="scroll"><table class="in gr"><thead><tr><th>項目</th><th>単位</th>${Array.from({length:n},(_,j)=>`<th>${j+1}株目</th>`).join("")}<th>平均</th></tr></thead><tbody>
   ${GITEMS.map((it,i)=>`<tr><td>${i+1}. ${esc(it.label)}${it.note?`<small>※${esc(it.note)}</small>`:""}</td><td class="c">${esc(it.unit)}</td>${Array.from({length:n},(_,j)=>`<td>${inp(`v.${it.k}.${j}`,g(`v.${it.k}.${j}`),'style="width:4.6em"')}</td>`).join("")}<td class="c avg" id="ga_${it.k}"></td></tr>`).join("")}
   </tbody></table></div></fieldset>
-  <fieldset><legend>計算結果（Numbers「平均値」と同じ計算）</legend><div class="cards" id="gCalc"></div><p class="meta">栽植密度 ${esc(gh.density)}（設定で変更できます）。葉面積 = 葉身長² × ${esc(S.growth.leafCoef)}。</p></fieldset>
-  <fieldset><legend>メモ</legend><textarea data-p="memo">${esc(g("memo"))}</textarea></fieldset>`+saveBar(rec)+`<div id="gTrend"></div>`;
-  cur={kind:"growth",key:"w"+week+"_"+house,rec,host,extra:()=>({house,week}),reopen:()=>openGrowth(house,week),onDate:()=>{}};
-  $("#gTabs").onclick=e=>{const b=e.target.closest("[data-h]");if(!b)return;if(isDirty()&&!confirm("入力中の内容は下書きに残ります。号棟を切り替えますか？"))return;openGrowth(b.dataset.h)};
-  $("#gWeek").onchange=e=>{if(isDirty()&&!confirm("入力中の内容は下書きに残ります。週を切り替えますか？")){e.target.value=week;return}openGrowth(house,+e.target.value)};
-  cur.recalc=()=>{
-    const dd=collect(host);
-    for(const it of GITEMS)$("#ga_"+it.k).textContent=f(gAvg(dd,it.k),it.k==="axis"?3:2);
-    const s=growthSeries(house,{week,date:$("#inDate").value,data:dd,house});const o=s.find(x=>x.r.week===week);
-    const items=[["葉数（累計）",f(o.cum,1)+" 枚/株"],["葉数（現在）",f(o.nowL,1)+" 枚/株"],["葉数増加スピード",f(o.speed,3)+" 枚/日"],["葉面積増加スピード",f(o.aSpeed,1)+" ㎠/日"],["葉面積（累計）",f(o.area,0)+" ㎠"],["株あたり葉面積",f(o.perPlant,0)+" ㎠"],["LAI",f(o.lai,2)]];
-    $("#gCalc").innerHTML=items.map(x=>`<dl class="card"><dt>${x[0]}</dt><dd>${x[1]}</dd></dl>`).join("");
-  };
+  <fieldset><legend>メモ</legend><textarea data-p="memo">${esc(g("memo"))}</textarea></fieldset>`+saveBar(rec)+`<p class="meta">計算結果（LAI など）とグラフは「📊 結果を見る」で見られます。</p>`;
+  cur={kind:"growth",key:"w"+week+"_"+house,rec,host,extra:()=>({house,week}),reopen:()=>openGrowth(house,week,"in"),after:()=>{openGrowth(house,week,"out");scrollTo(0,0)},onDate:()=>{}};
+  bindTop();
+  $("#gWeek").onchange=e=>{if(isDirty()&&!confirm("入力中の内容は下書きに残ります。週を切り替えますか？")){e.target.value=week;return}openGrowth(house,+e.target.value,"in")};
+  cur.recalc=()=>{const dd=collect(host);for(const it of GITEMS)$("#ga_"+it.k).textContent=f(gAvg(dd,it.k),it.k==="axis"?3:2)};
   cur.check=()=>{const e=[];host.querySelectorAll("input[inputmode=decimal]").forEach(el=>{const x=rangeCheck(el,GITEMS.find(it=>el.dataset.p.split(".")[1]===it.k).label+"（"+(+el.dataset.p.split(".")[2]+1)+"株目）",null);if(x)e.push(x)});
     if(![...host.querySelectorAll("input[inputmode=decimal]")].some(el=>el.value.trim()!==""))e.push({el:$("#gWeek"),msg:"値が1つも入っていません",hard:true});
     // 週の番号と日付が合っているか（iPad で 1週目のまま保存してしまう、などを防ぐ）
@@ -810,8 +839,6 @@ function openGrowth(house,week){
       if(rec&&rec.date&&Math.abs(new Date(dt)-new Date(rec.date))>3*864e5)e.push({el:$("#gWeek"),msg:`${week}週目には ${md(rec.date)} の記録がすでにあります。このまま保存すると上書きになります`})}
     return e};
   draftSetup(host);cur.recalc();
-  $("#gTrend").innerHTML=`<h3>推移グラフ（1号棟・4号棟）</h3>${growthCharts()}<h3>${esc(house)} の推移（表）</h3><div class="scroll">${growthMatrix(house)}</div>`;
-  $("#gTrend").querySelectorAll("th[data-w]").forEach(th=>th.onclick=()=>openGrowth(house,+th.dataset.w));
 }
 // 生育調査の折れ線グラフ (項目ごと・号棟を色分け。横軸 = 週)
 const GCHART=[...GITEMS.map(it=>({l:it.label,u:it.unit,v:o=>o.a[it.k],d:it.k==="axis"?3:2})),{l:"葉数（累計）",u:"枚/株",v:o=>o.cum,d:1},{l:"葉数（現在）",u:"枚/株",v:o=>o.nowL,d:1},{l:"葉数増加スピード",u:"枚/日",v:o=>o.speed,d:3},{l:"葉面積増加スピード",u:"㎠/日",v:o=>o.aSpeed,d:1},{l:"葉面積（累計）",u:"㎠",v:o=>o.area,d:0},{l:"株あたり葉面積",u:"㎠",v:o=>o.perPlant,d:0},{l:"LAI",u:"",v:o=>o.lai,d:2}];
@@ -1701,7 +1728,7 @@ function renderList(){
     host.innerHTML=rows.length?`${weatherCharts(rows)}<div class="scroll">${weatherTable(rows)}</div>`:`<div class="empty">この期間の記録はありません</div>`;
   }else{
     host.innerHTML=`${growthCharts()}<h3>${esc(listHouse)} の表</h3><div class="scroll">${growthMatrix(listHouse)}</div>`;
-    host.querySelectorAll("th[data-w]").forEach(th=>th.onclick=()=>show("growth",{house:listHouse,week:+th.dataset.w}));
+    host.querySelectorAll("th[data-w]").forEach(th=>th.onclick=()=>show("growth",{house:listHouse,week:+th.dataset.w,mode:"in"}));
   }
   bindRows(host);
 }
