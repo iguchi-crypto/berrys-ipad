@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-192.png">
 <title>ベリーズ管理記録</title>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15100f);--ink:light-dark(#22161a,#f0e8ea);--mute:light-dark(#6a5a5e,#b5a3a7);--berry:light-dark(#b3261e,#8e1f19);--leaf:light-dark(#1d5b38,#163f28);--hl:light-dark(#fbeef0,#2a1a1d);--water:light-dark(#1474c4,#5aa9ec);--warn:light-dark(#d2452b,#ff8a70);--okc:light-dark(#1f7a45,#7fd39f);--line:light-dark(#e2d6d8,#3a2c2f);--panel:light-dark(#fdf8f8,#1d1517)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15100f);--ink:light-dark(#22161a,#f0e8ea);--mute:light-dark(#6a5a5e,#b5a3a7);--berry:light-dark(#b3261e,#8e1f19);--leaf:light-dark(#1d5b38,#163f28);--hl:light-dark(#fbeef0,#2a1a1d);--water:light-dark(#1474c4,#5aa9ec);--warn:light-dark(#d2452b,#ff8a70);--bad:light-dark(#c62828,#ff7b72);--okc:light-dark(#1f7a45,#7fd39f);--line:light-dark(#e2d6d8,#3a2c2f);--panel:light-dark(#fdf8f8,#1d1517)}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 "Yu Gothic UI","Meiryo","Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip}
@@ -285,7 +285,7 @@ function mergeSettings(saved){
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2600)}
 // ================= この iPad の中の保存（IndexedDB）。今までのサーバーの代わり =================
 // しくみは今までと同じ: 1回の保存 = 1つの版。上書きせずに版を足し、一番新しい版を表示します。
-const APP_VER="2026.12.23-10";
+const APP_VER="2026.12.23-11";
 const BUILTIN_IMPORTS=[];
 const KINDS={kansui:r=>r.date,ec:r=>r.date+"_"+r.house,growth:r=>"w"+r.week+"_"+r.house,weather:r=>r.date,env:r=>r.date+"_"+r.house,machine:r=>r.date,calib:r=>r.date+"_"+r.lid,chlorine:r=>r.date+"_"+r.lid,fert:r=>"f"+r.lid,recipe:r=>"r"+r.lid,cost:r=>"c"+r.lid,draft:r=>r.dkey};
 const DB={db:null,recs:[],sets:[]};
@@ -1240,7 +1240,7 @@ function openEnv(date,house){
   const hs=S.envHouses;house=hs.includes(house)?house:LS.get("eHouse",hs[0]);if(!hs.includes(house))house=hs[0];LS.set("eHouse",house);
   const host=$("#v-env"), rec=find("env",date+"_"+house), d=rec?rec.data:{}, g=x=>getPath(d,x);
   host.innerHTML=headerBlock("環境確認（毎日・号棟ごと）",date,rec?rec.user:LS.get("user",""))+
-  `<div class="sub"><div class="tabs" id="eTabs">${hs.map(h=>`<button data-h="${esc(h)}" aria-pressed="${h===house}">${esc(h)}${find("env",date+"_"+h)?" ✓":""}</button>`).join("")}</div><span class="meta">その日の日報の値を入れてください。</span></div>`+
+  `<div class="sub"><div class="tabs" id="eTabs">${hs.map(h=>`<button data-h="${esc(h)}" aria-pressed="${h===house}">${esc(h)}${find("env",date+"_"+h)?" ✓":""}</button>`).join("")}</div><span class="meta">その日の日報の値を入れてください。</span></div><div id="eMiss"></div>`+
   `<fieldset><legend>ハウスナビの CSV から入れる</legend><p class="meta" style="margin-top:0">${INFO&&INFO.platform?"ニッポークラウドからダウンロードした1日分の計測データ（measure_data_…csv）を「【アプリ】ベリーズ管理記録」フォルダ（中のフォルダでも可）に入れて「取得」を押すと、1号棟は「１」、4号棟は「２」のファイルを探して":"ニッポークラウドからダウンロードした1日分の計測データ（measure_data_…csv、1号棟・4号棟の2つ一緒でも可）を選ぶと、"}日射・気温・湿度・飽差・CO2 を計算して下の欄に入れます。夜間と日平均は、翌日の CSV も読み込むと入ります。${INFO&&INFO.platform?"保存が終わった CSV は「ハウスナビCSV/取り込み済み」フォルダへ自動で移します（「取得」ボタンは移した後も探せます）。":""}</p><div class="bar">${INFO&&INFO.platform?`<button type="button" class="primary" id="eCsvGet">📥 ${md(date)} の CSV を取得</button><button type="button" id="eCsvAll">📥 フォルダの CSV をすべて取得</button><button type="button" id="eCsvArc">📦 取り込み済みの CSV を仕分ける</button>`:""}<button type="button" class="${INFO&&INFO.platform?"":"primary"}" id="eCsvBtn">📄 CSV を選んで読み込む</button><input type="file" id="eCsv" accept=".csv,text/csv" multiple hidden><span class="meta">ハウスナビアドバンス１ → ${esc(S.envHouses[0]||"")}、２ → ${esc(S.envHouses[1]||"")}</span></div><div id="eCsvMsg" class="meta"></div><div id="eCsvList"></div></fieldset>`+
   EGROUPS.map(([gname,its])=>`<fieldset><legend>${esc(house)}　${gname}</legend><div class="row">${its.map(([k,l,u])=>`<label>${gname==="日射"?"日射量":l} (${u})${inp(k,g(k))}</label>`).join("")}${gname==="気温"?`<label>DIF（日中−夜間）<span id="eDif" style="font-size:20px;font-weight:800;color:var(--ink);padding:10px 0"></span></label>`:""}</div></fieldset>`).join("")+
   `<fieldset><legend>メモ</legend><textarea data-p="memo">${esc(g("memo"))}</textarea></fieldset>`+saveBar(rec)+`<div id="eTrend"></div>`;
@@ -1290,9 +1290,42 @@ function openEnv(date,house){
   cur.recalc=()=>{const v=envDif(collect(host));$("#eDif").textContent=v==null?"—":f(v,1)+" ℃"};
   cur.check=()=>{const e=[];host.querySelectorAll("input[inputmode=decimal]").forEach(el=>{const it=EITEMS.find(x=>x.k===el.dataset.p);const x=rangeCheck(el,it.l,it.r);if(x)e.push(x)});return e};
   draftSetup(host);cur.recalc();
-  envTrend(date,house);
+  envTrend(date,house);envMissing(date,house);
   envCsvFill(host,date,house);
   envCsvList();
+}
+// 足りないデータ: 直近14日（昨日まで）の号棟ごとの入力状況と、要る CSV を一覧にする
+const ENIGHT=["tAvg","tNight","rhNight","vpdNight"], EDAY=EITEMS.map(x=>x.k).filter(k=>!ENIGHT.includes(k));
+function envMissing(date,house){
+  const el=$("#eMiss");if(!el)return;
+  const hs=S.envHouses, all=recs("env");if(!all.length){el.innerHTML="";return}
+  const first=all.map(r=>r.date).sort()[0], end=addDays(today(),-1), days=[];
+  for(let i=13;i>=0;i--){const d=addDays(end,-i);if(d>=first)days.push(d)}
+  if(!days.length){el.innerHTML="";return}
+  const blank=(r,ks)=>ks.filter(k=>String(getPath(r.data,k)??"").trim()==="");
+  const st=(d,h)=>{const r=find("env",d+"_"+h);if(!r)return "none";return blank(r,EDAY).length?"day":blank(r,ENIGHT).length?"night":"ok"};
+  const K={none:{i:"✕",l:"未入力",c:"var(--bad)"},day:{i:"昼",l:"日中が空",c:"#d9822b"},night:{i:"夜",l:"夜間が空",c:"#c9a400"},ok:{i:"✓",l:"そろっている",c:"var(--okc)"}};
+  const csvNo=h=>"「"+String.fromCharCode(0xFF11+hs.indexOf(h))+"」";
+  const S2=hs.map(h=>({h,v:days.map(d=>({d,t:st(d,h)}))}));
+  const cnt={none:0,day:0,night:0};S2.forEach(x=>x.v.forEach(c=>{if(c.t!=="ok")cnt[c.t]++}));
+  const nMiss=cnt.none+cnt.day+cnt.night;
+  if(!nMiss){el.innerHTML=`<div style="margin:0 0 14px;padding:10px 14px;border:1px solid var(--line);border-radius:10px">✅ <b>${md(days[0])}〜${md(days[days.length-1])}</b> の環境確認は、全部の号棟・全部の項目がそろっています。</div>`;return}
+  // 要る CSV: 未入力 → その日と翌日 / 日中が空 → その日 / 夜間が空 → 翌日
+  const range=ds=>{const out=[];let a=null,b=null;for(const d of ds){if(b&&addDays(b,1)===d){b=d;continue}if(a)out.push(a===b?md(a):`${md(a)}〜${md(b)}`);a=b=d}if(a)out.push(a===b?md(a):`${md(a)}〜${md(b)}`);return out.join("、")};
+  const needs=S2.map(x=>{const n=new Set();x.v.forEach(c=>{if(c.t==="none"){n.add(c.d);n.add(addDays(c.d,1))}else if(c.t==="day")n.add(c.d);else if(c.t==="night")n.add(addDays(c.d,1))});return{h:x.h,ds:[...n].filter(d=>d<=today()).sort()}}).filter(x=>x.ds.length);
+  const sq=(c,h)=>{const k=K[c.t],sel=c.d===date&&h===house;return `<td style="padding:3px"><button type="button" data-ed="${c.d}" data-eh="${esc(h)}" title="${md(c.d)} ${esc(h)}：${k.l}" style="width:100%;min-width:40px;height:40px;padding:0;border-radius:8px;font-weight:800;font-size:16px;border:${sel?"3px solid var(--ink)":"1px solid transparent"};background:${c.t==="ok"?"transparent":k.c};color:${c.t==="ok"?k.c:"#fff"}">${k.i}</button></td>`};
+  const chip=t=>`<span style="display:inline-flex;align-items:center;gap:6px;margin-right:14px"><span style="display:inline-grid;place-items:center;width:24px;height:24px;border-radius:6px;font-weight:800;font-size:13px;background:${t==="ok"?"transparent":K[t].c};color:${t==="ok"?K[t].c:"#fff"};border:${t==="ok"?"1px solid var(--line)":"0"}">${K[t].i}</span>${K[t].l}${t!=="ok"?` <b>${cnt[t]}</b>`:""}</span>`;
+  el.innerHTML=`<details open style="margin:0 0 16px;border:2px solid var(--bad);border-radius:12px;padding:10px 14px">
+  <summary style="cursor:pointer;font-size:18px"><b>⚠ 足りないデータが ${nMiss} 件あります</b> <span class="meta">（${md(days[0])}〜${md(days[days.length-1])}・押すと閉じます）</span></summary>
+  <div style="margin:10px 0 6px">${["none","day","night","ok"].map(chip).join("")}</div>
+  <div class="scroll"><table style="border-collapse:separate;border-spacing:0;width:100%"><thead><tr><th class="l" style="min-width:4.5em"></th>${days.map(d=>{const[,m,dd]=d.split("-");return `<th style="text-align:center;font-weight:600;padding:2px;font-size:12px;line-height:1.2${dow(d)===0?";color:var(--bad)":""}">${+m}/${+dd}<br>${"日月火水木金土"[dow(d)]}</th>`}).join("")}</tr></thead>
+  <tbody>${S2.map(x=>`<tr><th class="l" style="padding-right:8px">${esc(x.h)}</th>${x.v.map(c=>sq(c,x.h)).join("")}</tr>`).join("")}</tbody></table></div>
+  <p class="meta" style="margin:4px 0 10px">四角を押すと、その日のその号棟を開きます。「夜」は翌日の CSV がそろうと計算できます。</p>
+  ${needs.length?`<div style="background:var(--soft,rgba(179,38,30,.06));border-radius:10px;padding:10px 12px"><b>📥 ニッポークラウドからダウンロードする CSV（1日分）</b>
+  <table style="margin-top:6px"><tbody>${needs.map(x=>`<tr><th class="l" style="padding-right:12px;white-space:nowrap">${esc(x.h)}<br><span class="meta" style="font-weight:400">名前に${csvNo(x.h)}</span></th><td class="l" style="font-size:16px">${range(x.ds)}</td></tr>`).join("")}</tbody></table>
+  <p class="meta" style="margin:6px 0 0">${INFO&&INFO.platform?"「ハウスナビCSV」フォルダに入れて、下の「📥 フォルダの CSV をすべて取得」を押すとまとめて入ります。":"下の「ハウスナビの CSV から入れる」で読み込むと入ります。"}今日の分は、明日にならないとそろいません。</p></div>`:""}
+  </details>`;
+  el.querySelectorAll("[data-ed]").forEach(b=>b.onclick=()=>{if(isDirty()&&!confirm("入力中の内容は下書きに残ります。その日を開きますか？"))return;openEnv(b.dataset.ed,b.dataset.eh)});
 }
 // 開いている週を最後に、選んだ週数ぶんを表示する
 function envTrend(date,house){
