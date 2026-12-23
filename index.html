@@ -285,7 +285,7 @@ function mergeSettings(saved){
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2600)}
 // ================= この iPad の中の保存（IndexedDB）。今までのサーバーの代わり =================
 // しくみは今までと同じ: 1回の保存 = 1つの版。上書きせずに版を足し、一番新しい版を表示します。
-const APP_VER="2026.12.24-1";
+const APP_VER="2026.12.24-2";
 const BUILTIN_IMPORTS=[];
 const KINDS={kansui:r=>r.date,ec:r=>r.date+"_"+r.house,growth:r=>"w"+r.week+"_"+r.house,weather:r=>r.date,env:r=>r.date+"_"+r.house,machine:r=>r.date,calib:r=>r.date+"_"+r.lid,chlorine:r=>r.date+"_"+r.lid,fert:r=>"f"+r.lid,recipe:r=>"r"+r.lid,cost:r=>"c"+r.lid,draft:r=>r.dkey};
 const DB={db:null,recs:[],sets:[]};
@@ -1245,14 +1245,20 @@ function openEnv(date,house){
   EGROUPS.map(([gname,its])=>`<fieldset><legend>${esc(house)}　${gname}</legend><div class="row">${its.map(([k,l,u])=>`<label>${gname==="日射"?"日射量":l} (${u})${inp(k,g(k))}</label>`).join("")}${gname==="気温"?`<label>DIF（日中−夜間）<span id="eDif" style="font-size:20px;font-weight:800;color:var(--ink);padding:10px 0"></span></label>`:""}</div></fieldset>`).join("")+
   `<fieldset><legend>メモ</legend><textarea data-p="memo">${esc(g("memo"))}</textarea></fieldset>`+saveBar(rec)+
   `<fieldset style="margin-top:22px"><legend>🏠 ハウスの動き（断面図）</legend><p class="meta" style="margin-top:0">ハウスナビの CSV（1分ごと）から、天窓・カーテン・暖房・CO2・かん水の動きを断面図で見られます。時間の棒を左右に動かしてください。</p>
-  <div class="bar">${INFO&&INFO.platform?`<button type="button" class="primary" id="hvGo">${md(date)} の ${esc(house)} の動きを見る</button>`:""}<button type="button" ${INFO&&INFO.platform?'class="small"':'class="primary"'} id="hvPick">CSV を選んで見る</button><input type="file" id="hvFile" accept=".csv,text/csv" hidden></div><div id="hvBox"></div></fieldset>`+
+  <div class="row" style="align-items:end"><label>見る日<input type="date" id="hvDate" value="${date}" max="${today()}"></label><label>号棟<select id="hvHouse">${S.envHouses.map(h=>`<option ${h===house?"selected":""}>${esc(h)}</option>`).join("")}</select></label></div>
+  <div class="bar">${INFO&&INFO.platform?`<button type="button" class="small" id="hvDayPrev">◀ 前の日</button><button type="button" class="primary" id="hvGo">この日の動きを見る</button><button type="button" class="small" id="hvDayNext">次の日 ▶</button>`:""}<button type="button" ${INFO&&INFO.platform?'class="small"':'class="primary"'} id="hvPick">CSV を選んで見る</button><input type="file" id="hvFile" accept=".csv,text/csv" hidden></div><div id="hvBox"></div></fieldset>`+
   `<div id="eTrend"></div>`;
   cur={kind:"env",key:date+"_"+house,rec,host,extra:()=>({house}),reopen:()=>openEnv($("#inDate").value,house),
     after:()=>{const next=hs.find(h=>h!==house&&!find("env",monday($("#inDate").value)+"_"+h));openEnv($("#inDate").value,next||house);if(next)toast(`保存しました。続けて ${next} を入力できます`)},
     onDate:v=>{if(!v)return;if(!isDirty()||confirm("日付を変えると、その日の記録を開きます。入力中の内容は下書きに残ります。"))openEnv(v,house);else $("#inDate").value=date}};
   $("#eCsvBtn").onclick=()=>$("#eCsv").click();
-  hvStop();if($("#hvGo"))$("#hvGo").onclick=()=>hvLoad(date,house);
-  $("#hvPick").onclick=()=>$("#hvFile").click();$("#hvFile").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)hvLoad(date,house,f)};
+  hvStop();
+  const hvD=()=>$("#hvDate").value||date, hvH=()=>$("#hvHouse").value||house;
+  if($("#hvGo")){$("#hvGo").onclick=()=>hvLoad(hvD(),hvH());
+    const step=n=>{const d=addDays(hvD(),n);if(d>today())return toast("この先の日はまだありません");$("#hvDate").value=d;hvLoad(d,hvH())};
+    $("#hvDayPrev").onclick=()=>step(-1);$("#hvDayNext").onclick=()=>step(1);
+    $("#hvHouse").onchange=()=>{if(HV.data)hvLoad(hvD(),hvH())};$("#hvDate").onchange=()=>{if(HV.data)hvLoad(hvD(),hvH())}}
+  $("#hvPick").onclick=()=>$("#hvFile").click();$("#hvFile").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)hvLoad(hvD(),hvH(),f)};
   if($("#eCsvArc"))$("#eCsvArc").onclick=()=>envCsvArchive(false);
   if($("#eCsvAll"))$("#eCsvAll").onclick=async()=>{
     const msg=$("#eCsvMsg"), btn=$("#eCsvAll");
@@ -1397,6 +1403,7 @@ function hvShow(i){
 }
 function hvStop(){if(HV.timer){clearInterval(HV.timer);HV.timer=null}const b=$("#hvPlay");if(b)b.textContent="▶ 再生"}
 function hvOpen(D,title){
+  const keepT=HV.data&&HV.data.rows[HV.i]?HV.data.rows[HV.i].t:null;
   hvStop();HV.data=D;
   const el=$("#hvBox");
   el.innerHTML=`<p style="margin:4px 0 8px"><b>${esc(title)}</b>　<span id="hvClock" style="font-size:26px;font-weight:800;font-variant-numeric:tabular-nums"></span></p>
@@ -1407,7 +1414,7 @@ function hvOpen(D,title){
   <input type="range" id="hvRange" min="0" max="${D.rows.length-1}" value="0" style="width:100%;height:36px">
   ${hvStrip(D)}<div id="hvExt" style="margin-top:6px"></div>
   <p class="meta" style="margin:6px 0 0">時間の棒（またはその下の帯）を左右に動かすと、その時刻のハウスの様子に変わります。天窓・カーテンの % は CSV の開度（天窓の -1 は「閉」として描いています）、暖房・CO2・かん水は ON/OFF です。帯の「保温」は開度が 100% 未満の時間です。</p>`;
-  const noon=D.rows.findIndex(r=>r.t>=720);hvShow(noon<0?0:noon);
+  const t0=keepT??720, at=D.rows.findIndex(r=>r.t>=t0);hvShow(at<0?D.rows.length-1:at);
   $("#hvRange").oninput=e=>{hvStop();hvShow(+e.target.value)};
   $("#hvPrev").onclick=()=>{hvStop();hvShow(HV.i-1)};$("#hvNext").onclick=()=>{hvStop();hvShow(HV.i+1)};
   $("#hvSpeed").onchange=e=>{HV.speed=+e.target.value};
@@ -1425,7 +1432,7 @@ async function hvLoad(date,house,file){
       try{D=hvParse(text,date)}catch(e){const d0=(text.match(/\n(\d{4})\/(\d{1,2})\/(\d{1,2})/)||[]);if(!d0.length)throw e;date=`${d0[1]}-${d0[2].padStart(2,"0")}-${d0[3].padStart(2,"0")}`;D=hvParse(text,date)}}
     else{const j=await api("/api/navicsv?dates="+date);const fs=(j.files||[]).filter(f=>{const m=String(f.name).normalize("NFC").match(/measure_data_(.+?)_\d{12}_to_/);return m&&csvHouseOf(m[1])===house});
       for(const f of fs){try{const x=hvParse(f.text,date);if(!D||x.rows.length>D.rows.length)D=x}catch(e){}}
-      if(!D){el.innerHTML=`<p style="color:var(--bad)">${md(date)} の ${esc(house)} の CSV が見つかりません。ニッポークラウドからダウンロードして「ハウスナビCSV」フォルダに入れてください。</p>`;return}}hvOpen(D,`${md(date)}　${house}`);
+      if(!D){el.innerHTML=`<p style="color:var(--bad)">${md(date)} の ${esc(house)} の CSV が見つかりません。ニッポークラウドからダウンロードして「ハウスナビCSV」フォルダに入れてください。</p>`;return}}hvOpen(D,`${md(date)}　${house}`);if($("#hvDate"))$("#hvDate").value=date;if($("#hvHouse"))$("#hvHouse").value=house;
   }catch(e){el.innerHTML=`<p style="color:var(--bad)">表示できませんでした: ${esc(e.message)}</p>`}
 }
 // 足りないデータ: 直近14日（昨日まで）の号棟ごとの入力状況と、要る CSV を一覧にする
