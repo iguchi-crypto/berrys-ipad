@@ -285,7 +285,7 @@ function mergeSettings(saved){
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2600)}
 // ================= この iPad の中の保存（IndexedDB）。今までのサーバーの代わり =================
 // しくみは今までと同じ: 1回の保存 = 1つの版。上書きせずに版を足し、一番新しい版を表示します。
-const APP_VER="2026.12.25-2";
+const APP_VER="2026.12.25-3";
 const BUILTIN_IMPORTS=[];
 const KINDS={kansui:r=>r.date,ec:r=>r.date+"_"+r.house,growth:r=>"w"+r.week+"_"+r.house,weather:r=>r.date,env:r=>r.date+"_"+r.house,machine:r=>r.date,calib:r=>r.date+"_"+r.lid,chlorine:r=>r.date+"_"+r.lid,fert:r=>"f"+r.lid,recipe:r=>"r"+r.lid,cost:r=>"c"+r.lid,draft:r=>r.dkey};
 const DB={db:null,recs:[],sets:[]};
@@ -895,7 +895,7 @@ function pvOnePlant(x,gy,p,U,j){
   // 花房: 株元からベットの縁を越えて手前（下）へ垂れる
   const flw=Math.max(0,p.flw||0), hv=Math.max(0,p.hrv||0), nT=Math.ceil(flw-0.02), fruitN=Math.max(0,p.fruit||0), axisW=Math.max(1.6,Math.min(5,(p.axis||1.5)*1.4)), share=nT?fruitN/nT:0;
   for(let t=1;t<=nT;t++){
-    const gr=t===nT?Math.max(.2,Math.min(1,flw-(t-1))):1, hf=Math.max(0,Math.min(1,hv-(t-1))), Lc=((p.dist||8)*0.9*U+20)*gr, sx=x+(t-1)*5-((nT-1)*2.5), ex=sx+(t%2?6:-6), ey=gy+16+Lc;
+    const gr=t===nT?Math.max(.2,Math.min(1,flw-(t-1))):1, hf=Math.max(0,Math.min(1,hv-(t-1))), Lc=((p.dist||8)*0.45*U+10)*gr, sx=x+(t-1)*5-((nT-1)*2.5), ex=sx+(t%2?6:-6), ey=gy+16+Lc;
     g+=`<path d="M${sx},${gy-2} C${sx+3},${gy+6} ${ex-2},${gy+10} ${ex},${ey}" stroke="#689f38" stroke-width="${axisW.toFixed(1)}" fill="none" stroke-linecap="round"/>`;
     const nF=Math.round(share), nRed=Math.round(nF*hf), flowers=t===nT&&gr>.5?Math.max(1,3-Math.floor(nF/4)):0, items=[];
     for(let q=0;q<nF;q++)items.push(q<nRed?"red":"green");for(let q=0;q<flowers;q++)items.push("flower");
