@@ -255,7 +255,7 @@ const DEF={
     {name:"4号棟",sides:["西","東"],medium:true,checks:["真呼吸","加温期 西","加温期 東","重油"],daily:true},
     {name:"5号棟",sides:["西","東"],medium:false,checks:["真呼吸","加温期 西","加温期 東","重油"],daily:false}
   ],
-  growth:{houses:[{name:"1号棟",density:7.3},{name:"4号棟",density:8.7}],plants:6,leafCoef:1.48},
+  growth:{houses:[{name:"1号棟",density:7.3,pitch:23},{name:"4号棟",density:8.7,pitch:20}],plants:6,leafCoef:1.48},
   envHouses:["1号棟","4号棟"],
   ranges:{ec:[0,3],ph:[3.5,9.5],solar:[0,40]}
 };
@@ -285,7 +285,7 @@ function mergeSettings(saved){
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2600)}
 // ================= この iPad の中の保存（IndexedDB）。今までのサーバーの代わり =================
 // しくみは今までと同じ: 1回の保存 = 1つの版。上書きせずに版を足し、一番新しい版を表示します。
-const APP_VER="2026.12.25-3";
+const APP_VER="2026.12.25-4";
 const BUILTIN_IMPORTS=[];
 const KINDS={kansui:r=>r.date,ec:r=>r.date+"_"+r.house,growth:r=>"w"+r.week+"_"+r.house,weather:r=>r.date,env:r=>r.date+"_"+r.house,machine:r=>r.date,calib:r=>r.date+"_"+r.lid,chlorine:r=>r.date+"_"+r.lid,fert:r=>"f"+r.lid,recipe:r=>"r"+r.lid,cost:r=>"c"+r.lid,draft:r=>r.dkey};
 const DB={db:null,recs:[],sets:[]};
@@ -877,7 +877,9 @@ function pvAt(s,w){
     o.date=f<.5?a.date:b.date;o.wk=f<.5?a.wk:b.wk;return o}}
   return Object.assign(pvFlat(s[s.length-1]),{after:w>s[s.length-1].r.week});
 }
-const pvPitch=()=>{const ps=(S.systems||[]).map(x=>num(x.pitch)).filter(x=>x>0);return ps.length?ps[0]*100:11.5}; // cm
+// 株のイメージの株間 (cm)。2条植えなので、1条の株間 × 2 を設定の「号棟:栽植密度:株間」に入れる
+const PV_PITCH={"1号棟":23,"4号棟":20};
+const pvPitch=house=>{const g=S.growth.houses.find(h=>h.name===house);return num(g&&g.pitch)||PV_PITCH[house]||20};
 // 1株を描く（x = 株元、gy = 培地の上面、U = 1cm あたりの px）。葉は上へ広がり、花房はベットの手前へ垂れる
 function pvOnePlant(x,gy,p,U,j){
   const rnd=k=>{const t=Math.sin((k+j*31)*12.9898+78.233)*43758.5453;return t-Math.floor(t)};
@@ -909,7 +911,7 @@ function pvOnePlant(x,gy,p,U,j){
 }
 // 高設ベンチの横からの絵。株間ピッチで6株を並べる
 function pvRow(v,name){
-  const n=v?v.plants.length:6, pitch=pvPitch(), U=Math.min(9,560/(pitch*(n-1)+30)), sx=170, W=sx*2+pitch*U*(n-1), gy=205, H=410, ground=H-26;
+  const n=v?v.plants.length:6, pitch=pvPitch(name), maxP=Math.max(...S.growth.houses.map(h=>pvPitch(h.name))), U=Math.min(9,560/(maxP*(n-1)+30)), sx=120, W=sx*2+pitch*U*(n-1), Wmax=sx*2+maxP*U*(n-1), gy=150, H=340, ground=H-26;
   let g=`<rect x="0" y="0" width="${W}" height="${H}" fill="light-dark(#f3f8f1,#17201a)"/><rect x="0" y="${ground}" width="${W}" height="26" fill="light-dark(#cfc3b0,#3a3128)"/>`;
   // 架台（脚・横桟）
   const x0=40,x1=W-40;
@@ -926,8 +928,8 @@ function pvRow(v,name){
     if(v){const p=v.plants[j];plants+=p&&(p.len!=null||p.no!=null)?pvOnePlant(x,gy,p,U,j):`<text x="${x}" y="${gy-10}" text-anchor="middle" font-size="11" fill="var(--mute)">記録なし</text>`}}
   // 株間ピッチの目盛り
   const ax=sx, bx=sx+pitch*U;
-  g+=`<g font-size="12" fill="light-dark(#4e342e,#e0d6cc)"><line x1="${ax}" y1="${ground+9}" x2="${bx}" y2="${ground+9}" stroke="currentColor" marker-start="url(#pvTick)" marker-end="url(#pvTick)"/><text x="${bx+8}" y="${ground+13}">株間 ${f(pitch,1)} cm（設定の系統の株間）</text></g>`;
-  return `<svg viewBox="0 0 ${W.toFixed(0)} ${H}" style="width:100%;height:auto;display:block;border-radius:10px" role="img" aria-label="${esc(name)}の高設ベンチと6株のイメージ"><defs><pattern id="pvFilm" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1.2" fill="#a1887f"/></pattern><marker id="pvTick" viewBox="0 0 2 10" refX="1" refY="5" markerWidth="2" markerHeight="10"><rect width="2" height="10" fill="#888"/></marker></defs>${g}${plants}${marks}</svg>`;
+  g+=`<g font-size="12" fill="light-dark(#4e342e,#e0d6cc)"><line x1="${ax}" y1="${ground+9}" x2="${bx}" y2="${ground+9}" stroke="currentColor" marker-start="url(#pvTick)" marker-end="url(#pvTick)"/><text x="${bx+8}" y="${ground+13}">株間 ${f(pitch,1)} cm（2条植え）</text></g>`;
+  return `<svg viewBox="0 0 ${W.toFixed(0)} ${H}" style="width:${(W/Wmax*100).toFixed(1)}%;height:auto;display:block;border-radius:10px" role="img" aria-label="${esc(name)}の高設ベンチと6株のイメージ"><defs><pattern id="pvFilm" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1.2" fill="#a1887f"/></pattern><marker id="pvTick" viewBox="0 0 2 10" refX="1" refY="5" markerWidth="2" markerHeight="10"><rect width="2" height="10" fill="#888"/></marker></defs>${g}${plants}${marks}</svg>`;
 }
 function pvCard(h,v){
   const it=(l,x,u,d=1)=>`<span style="white-space:nowrap;margin-right:14px"><span class="meta">${l}</span> <b>${x==null?"—":f(x,d)}${x==null?"":" "+u}</b></span>`;
@@ -950,7 +952,7 @@ function openPlantView(host){
   <input type="range" id="pvRange" min="${w0}" max="${w1}" step="0.05" value="${PV.t}" style="width:100%;height:36px">
   <div style="display:flex;justify-content:space-between" class="meta"><span>${w0}週目</span><span>${w1}週目</span></div>
   <div id="pvGrid" style="display:grid;gap:12px;margin-top:8px"></div>
-  <p class="meta">高設ベンチを横から見た絵で、調査した6株を株間（設定の系統の株間）の間隔で並べ、1株ずつその株の値で描いています。葉の数は「葉数（現在）」、大きさは葉身長、花房の数は開花花房、実の数は着果数（赤い実 = 収穫花房まで進んだ分、白い花 = 開花中の花房の先）、花房の長さは開花距離、太さは果房軸の太さ、クラウンの数は芽数から描いています。絵は目安です。</p>`;
+  <p class="meta">高設ベンチを横から見た絵で、調査した6株を株間（2条植えなので1条の株間×2：1号棟 23cm・4号棟 20cm。設定で変えられます）の間隔で並べ、1株ずつその株の値で描いています。葉の数は「葉数（現在）」、大きさは葉身長、花房の数は開花花房、実の数は着果数（赤い実 = 収穫花房まで進んだ分、白い花 = 開花中の花房の先）、花房の長さは開花距離、太さは果房軸の太さ、クラウンの数は芽数から描いています。絵は目安です。</p>`;
   pvRender();
   $("#pvRange").oninput=e=>{pvStop();PV.t=+e.target.value;pvRender()};
   $("#pvPlay").onclick=()=>{if(PV.timer)return pvStop();if(PV.t>=w1)PV.t=w0;$("#pvPlay").textContent="⏸ 止める";PV.timer=setInterval(()=>{if(!$("#pvGrid")||!$("#pvGrid").offsetParent)return pvStop();PV.t=Math.min(w1,PV.t+0.08);pvRender();if(PV.t>=w1)pvStop()},60)};
@@ -2107,7 +2109,7 @@ function renderSettings(keep){
   <fieldset><legend>生育調査</legend><div class="row">
     <label>調査株数<input id="sPlants" value="${esc(s.growth.plants)}" inputmode="numeric"></label>
     <label>葉面積の係数<input id="sCoef" value="${esc(s.growth.leafCoef)}" inputmode="decimal"></label>
-    <label class="wide">調査する号棟と栽植密度（1行に「号棟:栽植密度」）<textarea id="sGH" rows="3">${esc(s.growth.houses.map(h=>h.name+":"+h.density).join("\n"))}</textarea></label></div>${secBtn("growth")}</fieldset>
+    <label class="wide">調査する号棟・栽植密度・株のイメージの株間 cm（1行に「号棟:栽植密度:株間」。株間は2条植えなら1条の株間×2）<textarea id="sGH" rows="3">${esc(s.growth.houses.map(h=>h.name+":"+h.density+":"+(h.pitch||PV_PITCH[h.name]||"")).join("\n"))}</textarea></label></div>${secBtn("growth")}</fieldset>
   <fieldset><legend>注意を出す範囲</legend><div class="row">
     <label>EC 下限<input id="rEc0" value="${esc(s.ranges.ec[0])}"></label><label>EC 上限<input id="rEc1" value="${esc(s.ranges.ec[1])}"></label>
     <label>pH 下限<input id="rPh0" value="${esc(s.ranges.ph[0])}"></label><label>pH 上限<input id="rPh1" value="${esc(s.ranges.ph[1])}"></label>
@@ -2129,7 +2131,7 @@ function renderSettings(keep){
     o.systems=$$("#sSys tr").map(tr=>({name:tr.querySelector(".nm").value.trim(),area:n(tr.querySelector(".ar").value),bed:n(tr.querySelector(".bd").value),pitch:n(tr.querySelector(".pt").value),
       meters:tr.querySelector(".mt").value.split(",").filter(Boolean).map((u,j,a)=>({unit:u,label:a.length>1?`メーター${j+1}(${u==="m3"?"音波":"回転"})`:"廃液メーター"}))})).filter(x=>x.name);
     o.houses=$$("#sHouse tr").map(tr=>({name:tr.querySelector(".nm").value.trim(),sides:tr.querySelector(".sd").value?["西","東"]:[""],medium:tr.querySelector(".md").checked,days:[...tr.querySelectorAll(".dy")].map(x=>x.checked),mediumDays:tr.querySelectorAll(".my").length?[...tr.querySelectorAll(".my")].map(x=>x.checked):mDays({}),checks:tr.querySelector(".ck").value.split(/[,、]/).map(x=>x.trim()).filter(Boolean)})).filter(x=>x.name);
-    o.growth={plants:n($("#sPlants").value)||6,leafCoef:n($("#sCoef").value)||1.48,houses:$("#sGH").value.split(/\n/).map(l=>l.split(/[:：]/)).filter(a=>a[0].trim()).map(a=>({name:a[0].trim(),density:n(a[1])}))};
+    o.growth={plants:n($("#sPlants").value)||6,leafCoef:n($("#sCoef").value)||1.48,houses:$("#sGH").value.split(/\n/).map(l=>l.split(/[:：]/)).filter(a=>a[0].trim()).map(a=>({name:a[0].trim(),density:n(a[1]),pitch:n(a[2])||PV_PITCH[a[0].trim()]||null}))};
     o.ranges={ec:[n($("#rEc0").value),n($("#rEc1").value)],ph:[n($("#rPh0").value),n($("#rPh1").value)],solar:[0,n($("#rSo1").value)]};
     return o;
   };
