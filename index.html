@@ -285,7 +285,7 @@ function mergeSettings(saved){
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2600)}
 // ================= この iPad の中の保存（IndexedDB）。今までのサーバーの代わり =================
 // しくみは今までと同じ: 1回の保存 = 1つの版。上書きせずに版を足し、一番新しい版を表示します。
-const APP_VER="2026.12.25-1";
+const APP_VER="2026.12.25-2";
 const BUILTIN_IMPORTS=[];
 const KINDS={kansui:r=>r.date,ec:r=>r.date+"_"+r.house,growth:r=>"w"+r.week+"_"+r.house,weather:r=>r.date,env:r=>r.date+"_"+r.house,machine:r=>r.date,calib:r=>r.date+"_"+r.lid,chlorine:r=>r.date+"_"+r.lid,fert:r=>"f"+r.lid,recipe:r=>"r"+r.lid,cost:r=>"c"+r.lid,draft:r=>r.dkey};
 const DB={db:null,recs:[],sets:[]};
@@ -860,56 +860,80 @@ const PV={t:0,timer:null,list:null};
 function pvSeries(){
   return S.growth.houses.map((g,i)=>({name:g.name,c:i%2?"var(--c2)":"var(--c1)",s:growthSeries(g.name).filter(o=>o.a.len!=null||o.a.no!=null)}));
 }
-// 週 w（小数あり）の値を、前後の週からなめらかに求める
+// 週 w（小数あり）の値を、前後の週からなめらかに求める（株ごとの値も）
+const PKEYS=["len","no","old","flw","hrv","bud","fruit","dist","axis"];
+function pvFlat(o){
+  const n=Math.max(1,Math.min(12,num(S.growth.plants)||6)), V=(o.r.data&&o.r.data.v)||{};
+  const plants=Array.from({length:n},(_,j)=>{const p={};for(const k of PKEYS)p[k]=num(getPath(V,k+"."+j));p.nowL=p.no!=null&&p.old!=null?p.no+3-p.old+1:null;return p});
+  return {len:o.a.len,flw:o.a.flw,hrv:o.a.hrv,bud:o.a.bud,fruit:o.a.fruit,dist:o.a.dist,axis:o.a.axis,nowL:o.nowL,lai:o.lai,date:o.r.date,wk:o.r.week,plants};
+}
+const pvLerp=(a,b,f)=>a==null?b:b==null?a:a+(b-a)*f;
 function pvAt(s,w){
   if(!s.length)return null;
-  if(w<=s[0].r.week)return Object.assign({w:s[0].r.week,f:0,before:w<s[0].r.week},pvFlat(s[0]));
-  for(let k=0;k<s.length-1;k++){const A=s[k],B=s[k+1];if(w>=A.r.week&&w<=B.r.week){const f=(w-A.r.week)/((B.r.week-A.r.week)||1),a=pvFlat(A),b=pvFlat(B),o={w,f};for(const key in a)o[key]=a[key]==null?b[key]:b[key]==null?a[key]:a[key]+(b[key]-a[key])*f;o.date=f<.5?A.r.date:B.r.date;o.wk=f<.5?A.r.week:B.r.week;return o}}
-  const L=s[s.length-1];return Object.assign({w,f:1,after:w>L.r.week},pvFlat(L));
+  if(w<=s[0].r.week)return Object.assign(pvFlat(s[0]),{before:w<s[0].r.week});
+  for(let k=0;k<s.length-1;k++){const A=s[k],B=s[k+1];if(w>=A.r.week&&w<=B.r.week){const f=(w-A.r.week)/((B.r.week-A.r.week)||1),a=pvFlat(A),b=pvFlat(B),o={};
+    for(const key of ["len","flw","hrv","bud","fruit","dist","axis","nowL","lai"])o[key]=pvLerp(a[key],b[key],f);
+    o.plants=a.plants.map((p,j)=>{const q=b.plants[j]||{},r={};for(const key of [...PKEYS,"nowL"])r[key]=pvLerp(p[key],q[key],f);return r});
+    o.date=f<.5?a.date:b.date;o.wk=f<.5?a.wk:b.wk;return o}}
+  return Object.assign(pvFlat(s[s.length-1]),{after:w>s[s.length-1].r.week});
 }
-const pvFlat=o=>({len:o.a.len,no:o.a.no,old:o.a.old,flw:o.a.flw,hrv:o.a.hrv,bud:o.a.bud,fruit:o.a.fruit,dist:o.a.dist,axis:o.a.axis,nowL:o.nowL,cum:o.cum,lai:o.lai,area:o.perPlant,date:o.r.date,wk:o.r.week});
-function pvPlant(v,name){
-  const W=360,H=300,cx=140,gy=196;
-  const rnd=k=>{const x=Math.sin(k*12.9898+78.233)*43758.5453;return x-Math.floor(x)};
-  let g=`<rect x="0" y="0" width="${W}" height="${H}" fill="light-dark(#f3f8f1,#17201a)"/>`;
-  g+=`<rect x="10" y="${gy}" width="200" height="36" rx="4" fill="#6d4c41"/><rect x="10" y="${gy}" width="200" height="8" fill="#8d6e63"/><rect x="200" y="${gy}" width="10" height="${H-gy}" fill="#5d4037"/><rect x="14" y="${gy+36}" width="8" height="${H-gy-36}" fill="#5d4037"/>`;
-  if(!v)return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${g}<text x="${W/2}" y="110" text-anchor="middle" font-size="14" fill="var(--mute)">${esc(name)} はまだ記録がありません</text></svg>`;
-  const len=v.len||8, nL=Math.max(1,v.nowL||((v.no||10)-(v.old||0)+1)), nC=Math.ceil(nL), part=nL-Math.floor(nL);
-  // 葉: 若い葉（k=0）ほど立って明るく、古い葉ほど外へ倒れて黄色っぽい。いちばん新しい葉は小数分だけ伸びる
+const pvPitch=()=>{const ps=(S.systems||[]).map(x=>num(x.pitch)).filter(x=>x>0);return ps.length?ps[0]*100:11.5}; // cm
+// 1株を描く（x = 株元、gy = 培地の上面、U = 1cm あたりの px）。葉は上へ広がり、花房はベットの手前へ垂れる
+function pvOnePlant(x,gy,p,U,j){
+  const rnd=k=>{const t=Math.sin((k+j*31)*12.9898+78.233)*43758.5453;return t-Math.floor(t)};
+  let g="";const len=p.len||8, nL=Math.max(1,p.nowL||6), nC=Math.ceil(nL), part=nL-Math.floor(nL);
   const leaves=[];
-  for(let k=0;k<nC;k++){const age=nC>1?k/(nC-1):0,grow=k===0&&part>0?Math.max(.25,part):1;
-    const side=k%2?1:-1, tilt=(0.08+age*1.05+rnd(k)*0.12), ang=-Math.PI/2+side*tilt;
-    const pl=(len*7.5+20)*(1-age*0.18)*grow, tx=cx+Math.cos(ang)*pl, ty=gy-4+Math.sin(ang)*pl;
-    leaves.push({age,tx,ty,ang,sz:len*1.75*(1-age*.15)*grow,col:`hsl(${108-age*40},${48-age*8}%,${34+age*12}%)`})}
+  for(let k=0;k<nC;k++){const age=nC>1?k/(nC-1):0,grow=k===0&&part>0?Math.max(.25,part):1, side=(k+j)%2?1:-1, tilt=0.06+age*1.1+rnd(k)*0.14, ang=-Math.PI/2+side*tilt;
+    const pl=len*1.35*U*(1-age*0.2)*grow, tx=x+Math.cos(ang)*pl, ty=gy-3+Math.sin(ang)*pl;
+    leaves.push({age,tx,ty,ang,sz:len*0.42*U*(1-age*.15)*grow,col:`hsl(${108-age*40},${48-age*8}%,${33+age*13}%)`})}
   for(const L of leaves.sort((a,b)=>b.age-a.age)){
-    g+=`<path d="M${cx},${gy-4} Q${cx+(L.tx-cx)*.35},${gy-4+(L.ty-gy)*.75} ${L.tx.toFixed(1)},${L.ty.toFixed(1)}" stroke="hsl(95,35%,36%)" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
-    for(const d of [-0.75,0,0.75]){const a=L.ang+d,r=L.sz*(d?0.85:1),x=L.tx+Math.cos(a)*r,y=L.ty+Math.sin(a)*r;
-      g+=`<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${(r*1.05).toFixed(1)}" ry="${(r*0.7).toFixed(1)}" transform="rotate(${(a*180/Math.PI).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})" fill="${L.col}" stroke="hsl(110,40%,22%)" stroke-width=".8"/><line x1="${L.tx.toFixed(1)}" y1="${L.ty.toFixed(1)}" x2="${(L.tx+Math.cos(a)*r*1.9).toFixed(1)}" y2="${(L.ty+Math.sin(a)*r*1.9).toFixed(1)}" stroke="rgba(0,40,0,.25)" stroke-width=".7"/>`}}
-  // クラウン（芽数）
-  const bud=Math.max(1,Math.round(v.bud||1));
-  for(let b=0;b<bud;b++){const x=cx-11*(bud-1)/2+b*11;g+=`<ellipse cx="${x}" cy="${gy-3}" rx="9" ry="7" fill="#8bc34a" stroke="#33691e"/>`}
-  // 花房: ベンチの外へ垂れる。収穫花房まで = 赤い実、着果数 = 実、開花花房の先 = 白い花
-  const flw=Math.max(0,v.flw||0), hv=Math.max(0,v.hrv||0), nT=Math.ceil(flw-0.02), fruitN=Math.max(0,v.fruit||0), dist=v.dist||10, axisW=Math.max(2,Math.min(6,(v.axis||1.5)*1.6));
-  const share=nT?fruitN/nT:0;
+    g+=`<path d="M${x},${gy-3} Q${x+(L.tx-x)*.3},${gy-3+(L.ty-gy)*.75} ${L.tx.toFixed(1)},${L.ty.toFixed(1)}" stroke="hsl(95,35%,36%)" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+    for(const d of [-0.75,0,0.75]){const a=L.ang+d,r=L.sz*(d?0.85:1),cx=L.tx+Math.cos(a)*r,cy=L.ty+Math.sin(a)*r;
+      g+=`<ellipse cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" rx="${(r*1.05).toFixed(1)}" ry="${(r*0.68).toFixed(1)}" transform="rotate(${(a*180/Math.PI).toFixed(0)} ${cx.toFixed(1)} ${cy.toFixed(1)})" fill="${L.col}" stroke="hsl(110,40%,22%)" stroke-width=".7"/>`}}
+  const bud=Math.max(1,Math.round(p.bud||1));
+  for(let b=0;b<bud;b++)g+=`<ellipse cx="${x-7*(bud-1)/2+b*7}" cy="${gy-2}" rx="6.5" ry="5" fill="#8bc34a" stroke="#33691e"/>`;
+  // 花房: 株元からベットの縁を越えて手前（下）へ垂れる
+  const flw=Math.max(0,p.flw||0), hv=Math.max(0,p.hrv||0), nT=Math.ceil(flw-0.02), fruitN=Math.max(0,p.fruit||0), axisW=Math.max(1.6,Math.min(5,(p.axis||1.5)*1.4)), share=nT?fruitN/nT:0;
   for(let t=1;t<=nT;t++){
-    const gr=t===nT?Math.max(.2,Math.min(1,flw-(t-1))):1, hf=Math.max(0,Math.min(1,hv-(t-1))), sx=cx+14+t*3, L=((dist||8)*5+30-(nT-t)*4)*gr, ex=222+(t-1)*30, ey=gy+Math.min(H-gy-40,L*0.6);
-    g+=`<path d="M${sx},${gy-2} C${sx+45},${gy-40} ${ex-15},${gy-18} ${ex},${ey}" stroke="#689f38" stroke-width="${axisW.toFixed(1)}" fill="none" stroke-linecap="round"/>`;
+    const gr=t===nT?Math.max(.2,Math.min(1,flw-(t-1))):1, hf=Math.max(0,Math.min(1,hv-(t-1))), Lc=((p.dist||8)*0.9*U+20)*gr, sx=x+(t-1)*5-((nT-1)*2.5), ex=sx+(t%2?6:-6), ey=gy+16+Lc;
+    g+=`<path d="M${sx},${gy-2} C${sx+3},${gy+6} ${ex-2},${gy+10} ${ex},${ey}" stroke="#689f38" stroke-width="${axisW.toFixed(1)}" fill="none" stroke-linecap="round"/>`;
     const nF=Math.round(share), nRed=Math.round(nF*hf), flowers=t===nT&&gr>.5?Math.max(1,3-Math.floor(nF/4)):0, items=[];
-    for(let j=0;j<nF;j++)items.push(j<nRed?"red":"green");for(let j=0;j<flowers;j++)items.push("flower");
-    items.forEach((it,j)=>{const fx=ex+((j%3)-1)*11+(Math.floor(j/3)%2)*5,fy=ey+4+Math.floor(j/3)*12;
-      g+=`<line x1="${ex}" y1="${ey}" x2="${fx}" y2="${fy-5}" stroke="#7cb342" stroke-width="1.2"/>`;
-      if(it==="flower")g+=`<g transform="translate(${fx},${fy})">${[0,72,144,216,288].map(a=>`<circle cx="${(Math.cos(a*Math.PI/180)*3.6).toFixed(1)}" cy="${(Math.sin(a*Math.PI/180)*3.6).toFixed(1)}" r="3" fill="#fff" stroke="#b0bec5" stroke-width=".5"/>`).join("")}<circle r="2.2" fill="#fbc02d"/></g>`;
-      else{const r=it==="red"?6.5:4.6,col=it==="red"?"#d32f2f":"#c5e1a5";
-        g+=`<path d="M${fx},${fy-r} C${fx+r*1.3},${fy-r} ${fx+r*0.7},${fy+r*1.2} ${fx},${fy+r*1.4} C${fx-r*0.7},${fy+r*1.2} ${fx-r*1.3},${fy-r} ${fx},${fy-r}z" fill="${col}" stroke="rgba(0,0,0,.25)" stroke-width=".6"/><path d="M${fx-4},${fy-r+1} l4,-3 l4,3" stroke="#33691e" stroke-width="1.6" fill="none"/>`}});
-    g+=`<text x="${ex+14}" y="${ey-4}" font-size="10" fill="var(--mute)">${t}番花房</text>`;
+    for(let q=0;q<nF;q++)items.push(q<nRed?"red":"green");for(let q=0;q<flowers;q++)items.push("flower");
+    items.forEach((it,q)=>{const fx=ex+((q%3)-1)*9,fy=ey+3+Math.floor(q/3)*11;
+      g+=`<line x1="${ex}" y1="${ey}" x2="${fx}" y2="${fy-4}" stroke="#7cb342" stroke-width="1"/>`;
+      if(it==="flower")g+=`<g transform="translate(${fx},${fy})">${[0,72,144,216,288].map(a=>`<circle cx="${(Math.cos(a*Math.PI/180)*3.2).toFixed(1)}" cy="${(Math.sin(a*Math.PI/180)*3.2).toFixed(1)}" r="2.7" fill="#fff" stroke="#b0bec5" stroke-width=".5"/>`).join("")}<circle r="2" fill="#fbc02d"/></g>`;
+      else{const r=it==="red"?5.6:4,col=it==="red"?"#d32f2f":"#c5e1a5";
+        g+=`<path d="M${fx},${fy-r} C${fx+r*1.3},${fy-r} ${fx+r*0.7},${fy+r*1.2} ${fx},${fy+r*1.4} C${fx-r*0.7},${fy+r*1.2} ${fx-r*1.3},${fy-r} ${fx},${fy-r}z" fill="${col}" stroke="rgba(0,0,0,.25)" stroke-width=".6"/><path d="M${fx-3.5},${fy-r+1} l3.5,-3 l3.5,3" stroke="#33691e" stroke-width="1.4" fill="none"/>`}});
   }
-  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;border-radius:10px" role="img" aria-label="${esc(name)}の株のイメージ">${g}</svg>`;
+  return g;
+}
+// 高設ベンチの横からの絵。株間ピッチで6株を並べる
+function pvRow(v,name){
+  const n=v?v.plants.length:6, pitch=pvPitch(), U=Math.min(9,560/(pitch*(n-1)+30)), sx=170, W=sx*2+pitch*U*(n-1), gy=205, H=410, ground=H-26;
+  let g=`<rect x="0" y="0" width="${W}" height="${H}" fill="light-dark(#f3f8f1,#17201a)"/><rect x="0" y="${ground}" width="${W}" height="26" fill="light-dark(#cfc3b0,#3a3128)"/>`;
+  // 架台（脚・横桟）
+  const x0=40,x1=W-40;
+  for(const lx of [x0+10,(x0+x1)/2,x1-10])g+=`<rect x="${lx-4}" y="${gy+46}" width="8" height="${ground-gy-46}" fill="#90a4ae"/><line x1="${lx}" y1="${gy+46}" x2="${lx+(lx<W/2?28:-28)}" y2="${ground}" stroke="#b0bec5" stroke-width="3"/>`;
+  g+=`<rect x="${x0}" y="${gy+40}" width="${x1-x0}" height="7" fill="#78909c"/><rect x="${x0}" y="${ground-40}" width="${x1-x0}" height="5" fill="#b0bec5"/>`;
+  // 廃液の受け樋
+  g+=`<path d="M${x0} ${gy+28} h${x1-x0} v10 q0,6 -6,6 h-${x1-x0-12} q-6,0 -6,-6z" fill="#607d8b"/>`;
+  // 栽培槽（培地）と点滴チューブ
+  g+=`<rect x="${x0}" y="${gy}" width="${x1-x0}" height="28" rx="3" fill="#4e342e"/><rect x="${x0}" y="${gy}" width="${x1-x0}" height="7" fill="#795548"/><rect x="${x0}" y="${gy+6}" width="${x1-x0}" height="22" fill="url(#pvFilm)" opacity=".5"/>`;
+  g+=`<line x1="${x0}" y1="${gy+2}" x2="${x1}" y2="${gy+2}" stroke="#212121" stroke-width="2.5"/>`;
+  let plants="",marks="";
+  for(let j=0;j<n;j++){const x=sx+j*pitch*U;
+    marks+=`<text x="${x}" y="${gy+22}" text-anchor="middle" font-size="11" fill="#efebe9">${j+1}</text>`;
+    if(v){const p=v.plants[j];plants+=p&&(p.len!=null||p.no!=null)?pvOnePlant(x,gy,p,U,j):`<text x="${x}" y="${gy-10}" text-anchor="middle" font-size="11" fill="var(--mute)">記録なし</text>`}}
+  // 株間ピッチの目盛り
+  const ax=sx, bx=sx+pitch*U;
+  g+=`<g font-size="12" fill="light-dark(#4e342e,#e0d6cc)"><line x1="${ax}" y1="${ground+9}" x2="${bx}" y2="${ground+9}" stroke="currentColor" marker-start="url(#pvTick)" marker-end="url(#pvTick)"/><text x="${bx+8}" y="${ground+13}">株間 ${f(pitch,1)} cm（設定の系統の株間）</text></g>`;
+  return `<svg viewBox="0 0 ${W.toFixed(0)} ${H}" style="width:100%;height:auto;display:block;border-radius:10px" role="img" aria-label="${esc(name)}の高設ベンチと6株のイメージ"><defs><pattern id="pvFilm" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1.2" fill="#a1887f"/></pattern><marker id="pvTick" viewBox="0 0 2 10" refX="1" refY="5" markerWidth="2" markerHeight="10"><rect width="2" height="10" fill="#888"/></marker></defs>${g}${plants}${marks}</svg>`;
 }
 function pvCard(h,v){
-  const row=(l,x,u,d=1)=>`<div style="display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed var(--line);padding:2px 0"><span class="meta">${l}</span><b>${x==null?"—":f(x,d)}${x==null?"":" "+u}</b></div>`;
-  return `<div style="border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--panel)"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:18px">${esc(h.name)}</b><span class="meta">${v?`${v.wk}週目（${md(v.date)}）${v.before?"・まだ調査前":v.after?"・最新":""}`:""}</span></div>
-  ${pvPlant(v,h.name)}
-  ${v?`<div style="font-size:14px">${row("葉数（現在）",v.nowL,"枚/株")}${row("葉身長",v.len,"cm")}${row("開花花房",v.flw,"番")}${row("収穫花房",v.hrv,"番")}${row("着果数",v.fruit,"個")}${row("芽数",v.bud,"個/株")}${row("開花距離",v.dist,"cm")}${row("LAI",v.lai,"",2)}</div>`:""}</div>`;
+  const it=(l,x,u,d=1)=>`<span style="white-space:nowrap;margin-right:14px"><span class="meta">${l}</span> <b>${x==null?"—":f(x,d)}${x==null?"":" "+u}</b></span>`;
+  return `<div style="border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--panel)"><div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap"><b style="font-size:18px">${esc(h.name)}</b><span class="meta">${v?`${v.wk}週目（${md(v.date)}）${v.before?"・まだ調査前":v.after?"・最新":""}`:"記録なし"}</span></div>
+  ${pvRow(v,h.name)}
+  ${v?`<div style="font-size:14px;margin-top:4px"><span class="meta">6株の平均：</span>${it("葉数（現在）",v.nowL,"枚")}${it("葉身長",v.len,"cm")}${it("開花花房",v.flw,"番")}${it("収穫花房",v.hrv,"番")}${it("着果数",v.fruit,"個")}${it("芽数",v.bud,"個")}${it("開花距離",v.dist,"cm")}${it("LAI",v.lai,"",2)}</div>`:""}</div>`;
 }
 function pvRender(){
   const L=PV.list;if(!L||!$("#pvGrid"))return;
@@ -925,8 +949,8 @@ function openPlantView(host){
   host.querySelector("#pvBox").innerHTML=`<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px"><button type="button" class="primary" id="pvPlay">▶ 再生</button><span id="pvWeek" style="font-size:24px;font-weight:800"></span><span class="meta">1週目から順に、生育調査の平均値で株を描きます。週と週の間はなめらかにつないでいます。</span></div>
   <input type="range" id="pvRange" min="${w0}" max="${w1}" step="0.05" value="${PV.t}" style="width:100%;height:36px">
   <div style="display:flex;justify-content:space-between" class="meta"><span>${w0}週目</span><span>${w1}週目</span></div>
-  <div id="pvGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-top:8px"></div>
-  <p class="meta">葉の数は「葉数（現在）」、大きさは葉身長、花房の数は開花花房、実の数は着果数（赤い実 = 収穫花房まで進んだ分、白い花 = 開花中の花房の先）、花房の長さは開花距離、太さは果房軸の太さ、クラウンの数は芽数から描いています。絵は目安です。</p>`;
+  <div id="pvGrid" style="display:grid;gap:12px;margin-top:8px"></div>
+  <p class="meta">高設ベンチを横から見た絵で、調査した6株を株間（設定の系統の株間）の間隔で並べ、1株ずつその株の値で描いています。葉の数は「葉数（現在）」、大きさは葉身長、花房の数は開花花房、実の数は着果数（赤い実 = 収穫花房まで進んだ分、白い花 = 開花中の花房の先）、花房の長さは開花距離、太さは果房軸の太さ、クラウンの数は芽数から描いています。絵は目安です。</p>`;
   pvRender();
   $("#pvRange").oninput=e=>{pvStop();PV.t=+e.target.value;pvRender()};
   $("#pvPlay").onclick=()=>{if(PV.timer)return pvStop();if(PV.t>=w1)PV.t=w0;$("#pvPlay").textContent="⏸ 止める";PV.timer=setInterval(()=>{if(!$("#pvGrid")||!$("#pvGrid").offsetParent)return pvStop();PV.t=Math.min(w1,PV.t+0.08);pvRender();if(PV.t>=w1)pvStop()},60)};
