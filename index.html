@@ -285,7 +285,7 @@ function mergeSettings(saved){
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2600)}
 // ================= この iPad の中の保存（IndexedDB）。今までのサーバーの代わり =================
 // しくみは今までと同じ: 1回の保存 = 1つの版。上書きせずに版を足し、一番新しい版を表示します。
-const APP_VER="2026.12.25-5";
+const APP_VER="2026.12.25-6";
 const BUILTIN_IMPORTS=[];
 const KINDS={kansui:r=>r.date,ec:r=>r.date+"_"+r.house,growth:r=>"w"+r.week+"_"+r.house,weather:r=>r.date,env:r=>r.date+"_"+r.house,machine:r=>r.date,calib:r=>r.date+"_"+r.lid,chlorine:r=>r.date+"_"+r.lid,fert:r=>"f"+r.lid,recipe:r=>"r"+r.lid,cost:r=>"c"+r.lid,draft:r=>r.dkey};
 const DB={db:null,recs:[],sets:[]};
@@ -363,7 +363,7 @@ async function api(p,body){
 // ---------- 書き出し・読み込み（1つのファイル） ----------
 // 書き出しファイルには、すべての版（削除や修正の履歴も）と設定の履歴が入ります。
 // 今のアプリ（パソコン版）の「iPad版へ移すファイルを書き出す」で作ったファイルも同じ形です。
-function backupObject(){return {format:"berrys-backup",version:1,app:"ベリーズ管理記録",exportedAt:new Date().toISOString(),from:"iPad",records:DB.recs.map(r=>{const o=Object.assign({},r);delete o.id;return o}),settings:DB.sets.map(x=>{const o=Object.assign({},x);delete o.id;return o})}}
+function backupObject(){return {format:"berrys-backup",version:1,app:"ベリーズ管理記録",exportedAt:new Date().toISOString(),from:"iPad",appVer:APP_VER,records:DB.recs.map(r=>{const o=Object.assign({},r);delete o.id;return o}),settings:DB.sets.map(x=>{const o=Object.assign({},x);delete o.id;return o})}}
 async function exportBackup(){
   await dbInit();
   const d=new Date(),p=n=>String(n).padStart(2,"0"),name=`ベリーズ記録_${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.json`;
