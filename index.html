@@ -285,7 +285,7 @@ function mergeSettings(saved){
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2600)}
 // ================= この iPad の中の保存（IndexedDB）。今までのサーバーの代わり =================
 // しくみは今までと同じ: 1回の保存 = 1つの版。上書きせずに版を足し、一番新しい版を表示します。
-const APP_VER="2026.12.24-2";
+const APP_VER="2026.12.25-1";
 const BUILTIN_IMPORTS=[];
 const KINDS={kansui:r=>r.date,ec:r=>r.date+"_"+r.house,growth:r=>"w"+r.week+"_"+r.house,weather:r=>r.date,env:r=>r.date+"_"+r.house,machine:r=>r.date,calib:r=>r.date+"_"+r.lid,chlorine:r=>r.date+"_"+r.lid,fert:r=>"f"+r.lid,recipe:r=>"r"+r.lid,cost:r=>"c"+r.lid,draft:r=>r.dkey};
 const DB={db:null,recs:[],sets:[]};
@@ -776,13 +776,13 @@ function ecTable(rows,h){
 function openGrowth(house,week,mode){
   house=house||LS.get("gHouse",S.growth.houses[0].name);
   const gh=S.growth.houses.find(x=>x.name===house)||S.growth.houses[0];house=gh.name;LS.set("gHouse",house);
-  mode=mode==="out"||mode==="in"?mode:LS.get("gMode","in");LS.set("gMode",mode);
+  pvStop();mode=["out","in","img"].includes(mode)?mode:LS.get("gMode","in");LS.set("gMode",mode);
   const list=recs("growth").filter(r=>r.house===house).sort((a,b)=>a.week-b.week);
   // 数値が1つでも入っている記録だけを「入力済み」とみなす（空のまま保存された週は数えない）
   const hasVals=r=>r&&GITEMS.some(it=>(getPath(r.data,"v."+it.k)||[]).some(x=>String(x??"").trim()!==""));
   const filled=list.filter(hasVals), last=filled.length?filled[filled.length-1]:null;
   const host=$("#v-growth");
-  const modeTabs=`<div class="sub"><div class="tabs" id="gMode"><button data-m="in" aria-pressed="${mode==="in"}">✏️ 入力する</button><button data-m="out" aria-pressed="${mode==="out"}">📊 結果を見る</button></div></div>`;
+  const modeTabs=`<div class="sub"><div class="tabs" id="gMode"><button data-m="in" aria-pressed="${mode==="in"}">✏️ 入力する</button><button data-m="out" aria-pressed="${mode==="out"}">📊 結果を見る</button><button data-m="img" aria-pressed="${mode==="img"}">🌱 株のイメージ</button></div></div>`;
   const tabs=`<div class="sub"><span class="meta">号棟</span><div class="tabs" id="gTabs">${S.growth.houses.map(x=>`<button data-h="${esc(x.name)}" aria-pressed="${x.name===house}">${esc(x.name)}</button>`).join("")}</div></div>`;
   const bindTop=()=>{
     $("#gTabs").onclick=e=>{const b=e.target.closest("[data-h]");if(!b)return;if(isDirty()&&!confirm("入力中の内容は下書きに残ります。号棟を切り替えますか？"))return;openGrowth(b.dataset.h,mode==="out"?week:null,mode)};
@@ -791,6 +791,14 @@ function openGrowth(house,week,mode){
   const calcCards=o=>{const items=[["葉数（累計）",f(o.cum,1)+" 枚/株"],["葉数（現在）",f(o.nowL,1)+" 枚/株"],["葉数増加スピード",f(o.speed,3)+" 枚/日"],["葉面積増加スピード",f(o.aSpeed,1)+" ㎠/日"],["葉面積（累計）",f(o.area,0)+" ㎠"],["株あたり葉面積",f(o.perPlant,0)+" ㎠"],["LAI",f(o.lai,2)]];
     return items.map(x=>`<dl class="card"><dt>${x[0]}</dt><dd>${x[1]}</dd></dl>`).join("")};
 
+  // ---------- 株のイメージ ----------
+  if(mode==="img"){
+    cur=null;
+    host.innerHTML=`<h2>生育調査：株のイメージ</h2>`+modeTabs+`<div id="pvBox"></div><div class="bar" style="margin-top:20px"><button id="btnBack">ホームへ戻る</button></div>`;
+    $("#gMode").onclick=e=>{const b=e.target.closest("[data-m]");if(!b||b.dataset.m===mode)return;openGrowth(house,null,b.dataset.m)};
+    $("#btnBack").onclick=()=>show("home");
+    openPlantView(host);return;
+  }
   // ---------- 結果を見る ----------
   if(mode==="out"){
     cur=null;
@@ -845,6 +853,83 @@ function openGrowth(house,week,mode){
       if(rec&&rec.date&&Math.abs(new Date(dt)-new Date(rec.date))>3*864e5)e.push({el:$("#gWeek"),msg:`${week}週目には ${md(rec.date)} の記録がすでにあります。このまま保存すると上書きになります`})}
     return e};
   draftSetup(host);cur.recalc();
+}
+// ================= 生育調査：株のイメージ =================
+// 週ごとの平均値から、いちごの株の絵を描く。週と週の間はなめらかにつないで、再生すると育つ様子が見える
+const PV={t:0,timer:null,list:null};
+function pvSeries(){
+  return S.growth.houses.map((g,i)=>({name:g.name,c:i%2?"var(--c2)":"var(--c1)",s:growthSeries(g.name).filter(o=>o.a.len!=null||o.a.no!=null)}));
+}
+// 週 w（小数あり）の値を、前後の週からなめらかに求める
+function pvAt(s,w){
+  if(!s.length)return null;
+  if(w<=s[0].r.week)return Object.assign({w:s[0].r.week,f:0,before:w<s[0].r.week},pvFlat(s[0]));
+  for(let k=0;k<s.length-1;k++){const A=s[k],B=s[k+1];if(w>=A.r.week&&w<=B.r.week){const f=(w-A.r.week)/((B.r.week-A.r.week)||1),a=pvFlat(A),b=pvFlat(B),o={w,f};for(const key in a)o[key]=a[key]==null?b[key]:b[key]==null?a[key]:a[key]+(b[key]-a[key])*f;o.date=f<.5?A.r.date:B.r.date;o.wk=f<.5?A.r.week:B.r.week;return o}}
+  const L=s[s.length-1];return Object.assign({w,f:1,after:w>L.r.week},pvFlat(L));
+}
+const pvFlat=o=>({len:o.a.len,no:o.a.no,old:o.a.old,flw:o.a.flw,hrv:o.a.hrv,bud:o.a.bud,fruit:o.a.fruit,dist:o.a.dist,axis:o.a.axis,nowL:o.nowL,cum:o.cum,lai:o.lai,area:o.perPlant,date:o.r.date,wk:o.r.week});
+function pvPlant(v,name){
+  const W=360,H=300,cx=140,gy=196;
+  const rnd=k=>{const x=Math.sin(k*12.9898+78.233)*43758.5453;return x-Math.floor(x)};
+  let g=`<rect x="0" y="0" width="${W}" height="${H}" fill="light-dark(#f3f8f1,#17201a)"/>`;
+  g+=`<rect x="10" y="${gy}" width="200" height="36" rx="4" fill="#6d4c41"/><rect x="10" y="${gy}" width="200" height="8" fill="#8d6e63"/><rect x="200" y="${gy}" width="10" height="${H-gy}" fill="#5d4037"/><rect x="14" y="${gy+36}" width="8" height="${H-gy-36}" fill="#5d4037"/>`;
+  if(!v)return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${g}<text x="${W/2}" y="110" text-anchor="middle" font-size="14" fill="var(--mute)">${esc(name)} はまだ記録がありません</text></svg>`;
+  const len=v.len||8, nL=Math.max(1,v.nowL||((v.no||10)-(v.old||0)+1)), nC=Math.ceil(nL), part=nL-Math.floor(nL);
+  // 葉: 若い葉（k=0）ほど立って明るく、古い葉ほど外へ倒れて黄色っぽい。いちばん新しい葉は小数分だけ伸びる
+  const leaves=[];
+  for(let k=0;k<nC;k++){const age=nC>1?k/(nC-1):0,grow=k===0&&part>0?Math.max(.25,part):1;
+    const side=k%2?1:-1, tilt=(0.08+age*1.05+rnd(k)*0.12), ang=-Math.PI/2+side*tilt;
+    const pl=(len*7.5+20)*(1-age*0.18)*grow, tx=cx+Math.cos(ang)*pl, ty=gy-4+Math.sin(ang)*pl;
+    leaves.push({age,tx,ty,ang,sz:len*1.75*(1-age*.15)*grow,col:`hsl(${108-age*40},${48-age*8}%,${34+age*12}%)`})}
+  for(const L of leaves.sort((a,b)=>b.age-a.age)){
+    g+=`<path d="M${cx},${gy-4} Q${cx+(L.tx-cx)*.35},${gy-4+(L.ty-gy)*.75} ${L.tx.toFixed(1)},${L.ty.toFixed(1)}" stroke="hsl(95,35%,36%)" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
+    for(const d of [-0.75,0,0.75]){const a=L.ang+d,r=L.sz*(d?0.85:1),x=L.tx+Math.cos(a)*r,y=L.ty+Math.sin(a)*r;
+      g+=`<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${(r*1.05).toFixed(1)}" ry="${(r*0.7).toFixed(1)}" transform="rotate(${(a*180/Math.PI).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})" fill="${L.col}" stroke="hsl(110,40%,22%)" stroke-width=".8"/><line x1="${L.tx.toFixed(1)}" y1="${L.ty.toFixed(1)}" x2="${(L.tx+Math.cos(a)*r*1.9).toFixed(1)}" y2="${(L.ty+Math.sin(a)*r*1.9).toFixed(1)}" stroke="rgba(0,40,0,.25)" stroke-width=".7"/>`}}
+  // クラウン（芽数）
+  const bud=Math.max(1,Math.round(v.bud||1));
+  for(let b=0;b<bud;b++){const x=cx-11*(bud-1)/2+b*11;g+=`<ellipse cx="${x}" cy="${gy-3}" rx="9" ry="7" fill="#8bc34a" stroke="#33691e"/>`}
+  // 花房: ベンチの外へ垂れる。収穫花房まで = 赤い実、着果数 = 実、開花花房の先 = 白い花
+  const flw=Math.max(0,v.flw||0), hv=Math.max(0,v.hrv||0), nT=Math.ceil(flw-0.02), fruitN=Math.max(0,v.fruit||0), dist=v.dist||10, axisW=Math.max(2,Math.min(6,(v.axis||1.5)*1.6));
+  const share=nT?fruitN/nT:0;
+  for(let t=1;t<=nT;t++){
+    const gr=t===nT?Math.max(.2,Math.min(1,flw-(t-1))):1, hf=Math.max(0,Math.min(1,hv-(t-1))), sx=cx+14+t*3, L=((dist||8)*5+30-(nT-t)*4)*gr, ex=222+(t-1)*30, ey=gy+Math.min(H-gy-40,L*0.6);
+    g+=`<path d="M${sx},${gy-2} C${sx+45},${gy-40} ${ex-15},${gy-18} ${ex},${ey}" stroke="#689f38" stroke-width="${axisW.toFixed(1)}" fill="none" stroke-linecap="round"/>`;
+    const nF=Math.round(share), nRed=Math.round(nF*hf), flowers=t===nT&&gr>.5?Math.max(1,3-Math.floor(nF/4)):0, items=[];
+    for(let j=0;j<nF;j++)items.push(j<nRed?"red":"green");for(let j=0;j<flowers;j++)items.push("flower");
+    items.forEach((it,j)=>{const fx=ex+((j%3)-1)*11+(Math.floor(j/3)%2)*5,fy=ey+4+Math.floor(j/3)*12;
+      g+=`<line x1="${ex}" y1="${ey}" x2="${fx}" y2="${fy-5}" stroke="#7cb342" stroke-width="1.2"/>`;
+      if(it==="flower")g+=`<g transform="translate(${fx},${fy})">${[0,72,144,216,288].map(a=>`<circle cx="${(Math.cos(a*Math.PI/180)*3.6).toFixed(1)}" cy="${(Math.sin(a*Math.PI/180)*3.6).toFixed(1)}" r="3" fill="#fff" stroke="#b0bec5" stroke-width=".5"/>`).join("")}<circle r="2.2" fill="#fbc02d"/></g>`;
+      else{const r=it==="red"?6.5:4.6,col=it==="red"?"#d32f2f":"#c5e1a5";
+        g+=`<path d="M${fx},${fy-r} C${fx+r*1.3},${fy-r} ${fx+r*0.7},${fy+r*1.2} ${fx},${fy+r*1.4} C${fx-r*0.7},${fy+r*1.2} ${fx-r*1.3},${fy-r} ${fx},${fy-r}z" fill="${col}" stroke="rgba(0,0,0,.25)" stroke-width=".6"/><path d="M${fx-4},${fy-r+1} l4,-3 l4,3" stroke="#33691e" stroke-width="1.6" fill="none"/>`}});
+    g+=`<text x="${ex+14}" y="${ey-4}" font-size="10" fill="var(--mute)">${t}番花房</text>`;
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;border-radius:10px" role="img" aria-label="${esc(name)}の株のイメージ">${g}</svg>`;
+}
+function pvCard(h,v){
+  const row=(l,x,u,d=1)=>`<div style="display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed var(--line);padding:2px 0"><span class="meta">${l}</span><b>${x==null?"—":f(x,d)}${x==null?"":" "+u}</b></div>`;
+  return `<div style="border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--panel)"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:18px">${esc(h.name)}</b><span class="meta">${v?`${v.wk}週目（${md(v.date)}）${v.before?"・まだ調査前":v.after?"・最新":""}`:""}</span></div>
+  ${pvPlant(v,h.name)}
+  ${v?`<div style="font-size:14px">${row("葉数（現在）",v.nowL,"枚/株")}${row("葉身長",v.len,"cm")}${row("開花花房",v.flw,"番")}${row("収穫花房",v.hrv,"番")}${row("着果数",v.fruit,"個")}${row("芽数",v.bud,"個/株")}${row("開花距離",v.dist,"cm")}${row("LAI",v.lai,"",2)}</div>`:""}</div>`;
+}
+function pvRender(){
+  const L=PV.list;if(!L||!$("#pvGrid"))return;
+  $("#pvGrid").innerHTML=L.map(h=>pvCard(h,pvAt(h.s,PV.t))).join("");
+  $("#pvWeek").textContent=`${Math.round(PV.t)}週目`;$("#pvRange").value=PV.t;
+}
+function pvStop(){if(PV.timer){clearInterval(PV.timer);PV.timer=null}const b=$("#pvPlay");if(b)b.textContent="▶ 再生"}
+function openPlantView(host){
+  pvStop();PV.list=pvSeries();
+  const ws=PV.list.flatMap(h=>h.s.map(o=>o.r.week));
+  if(!ws.length){host.querySelector("#pvBox").innerHTML=`<div class="empty">まだ記録がありません</div>`;return}
+  const w0=Math.min(...ws),w1=Math.max(...ws);if(!(PV.t>=w0&&PV.t<=w1))PV.t=w1;
+  host.querySelector("#pvBox").innerHTML=`<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px"><button type="button" class="primary" id="pvPlay">▶ 再生</button><span id="pvWeek" style="font-size:24px;font-weight:800"></span><span class="meta">1週目から順に、生育調査の平均値で株を描きます。週と週の間はなめらかにつないでいます。</span></div>
+  <input type="range" id="pvRange" min="${w0}" max="${w1}" step="0.05" value="${PV.t}" style="width:100%;height:36px">
+  <div style="display:flex;justify-content:space-between" class="meta"><span>${w0}週目</span><span>${w1}週目</span></div>
+  <div id="pvGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-top:8px"></div>
+  <p class="meta">葉の数は「葉数（現在）」、大きさは葉身長、花房の数は開花花房、実の数は着果数（赤い実 = 収穫花房まで進んだ分、白い花 = 開花中の花房の先）、花房の長さは開花距離、太さは果房軸の太さ、クラウンの数は芽数から描いています。絵は目安です。</p>`;
+  pvRender();
+  $("#pvRange").oninput=e=>{pvStop();PV.t=+e.target.value;pvRender()};
+  $("#pvPlay").onclick=()=>{if(PV.timer)return pvStop();if(PV.t>=w1)PV.t=w0;$("#pvPlay").textContent="⏸ 止める";PV.timer=setInterval(()=>{if(!$("#pvGrid")||!$("#pvGrid").offsetParent)return pvStop();PV.t=Math.min(w1,PV.t+0.08);pvRender();if(PV.t>=w1)pvStop()},60)};
 }
 // 生育調査の折れ線グラフ (項目ごと・号棟を色分け。横軸 = 週)
 const GCHART=[...GITEMS.map(it=>({l:it.label,u:it.unit,v:o=>o.a[it.k],d:it.k==="axis"?3:2})),{l:"葉数（累計）",u:"枚/株",v:o=>o.cum,d:1},{l:"葉数（現在）",u:"枚/株",v:o=>o.nowL,d:1},{l:"葉数増加スピード",u:"枚/日",v:o=>o.speed,d:3},{l:"葉面積増加スピード",u:"㎠/日",v:o=>o.aSpeed,d:1},{l:"葉面積（累計）",u:"㎠",v:o=>o.area,d:0},{l:"株あたり葉面積",u:"㎠",v:o=>o.perPlant,d:0},{l:"LAI",u:"",v:o=>o.lai,d:2}];
