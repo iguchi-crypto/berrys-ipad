@@ -285,7 +285,7 @@ function mergeSettings(saved){
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2600)}
 // ================= この iPad の中の保存（IndexedDB）。今までのサーバーの代わり =================
 // しくみは今までと同じ: 1回の保存 = 1つの版。上書きせずに版を足し、一番新しい版を表示します。
-const APP_VER="2026.12.25-11";
+const APP_VER="2026.12.25-12";
 const BUILTIN_IMPORTS=[];
 const KINDS={kansui:r=>r.date,ec:r=>r.date+"_"+r.house,growth:r=>"w"+r.week+"_"+r.house,weather:r=>r.date,env:r=>r.date+"_"+r.house,machine:r=>r.date,calib:r=>r.date+"_"+r.lid,chlorine:r=>r.date+"_"+r.lid,fert:r=>"f"+r.lid,recipe:r=>"r"+r.lid,cost:r=>"c"+r.lid,draft:r=>r.dkey};
 const DB={db:null,recs:[],sets:[]};
@@ -1781,15 +1781,19 @@ function openCost(sy){
   const noPrice=rows.filter(r=>(r.data.cat==="重油"||r.data.cat==="灯油")&&costEx(r.data)==null);
   const card=(l,v,sub,cls)=>`<div class="sk${cls?" "+cls:""}"><div class="skl">${l}</div><div class="skv"${String(v).length>9?' style="font-size:clamp(20px,2.4vw,28px)"':""}>${v}<small>円</small></div><div class="sks">${sub||""}</div></div>`;
   const yenN=v=>Math.round(v).toLocaleString("ja-JP");
-  // 月ごとの積み上げ棒グラフ
-  const chart=(()=>{const W=680,H=250,L=58,B=H-28,T=12,cw=(W-L-10)/12,mx=niceMax(Math.max(1,...months.map(mo=>CCATS.reduce((s,c)=>s+agg[mo.ym][c[0]],0)))*1.05),y=v=>B-v/mx*(B-T);
-    let g=[0,mx/2,mx].map(t=>`<line x1="${L}" x2="${W-10}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${L-6}" y="${y(t)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${t>=1e4?f(t/1e4,t%1e4?1:0)+"万":f(t,0)}</text>`).join("");
-    months.forEach((mo,i)=>{const x=L+i*cw+cw*0.18,w=cw*0.64,a=agg[mo.ym];let top=B;
-      for(const [c,col] of CCATS){const v=a[c];if(!(v>0))continue;const h=Math.max(1,v/mx*(B-T));g+=`<rect x="${x}" y="${top-h}" width="${w}" height="${Math.max(0,h-2)}" rx="3" fill="${col}"${a.est&&c!=="肥料"?' fill-opacity=".75"':""}><title>${mo.m}月 ${c} ${yenN(v)}円</title></rect>`;top-=h}
-      const s=CCATS.reduce((t,c)=>t+a[c[0]],0);if(s>0)g+=`<text x="${x+w/2}" y="${top-5}" text-anchor="middle" font-size="11" fill="var(--ink)" font-weight="700">${s>=1e4?f(s/1e4,1)+"万":yenN(s)}</text>`;
-      g+=`<text x="${x+w/2}" y="${H-8}" text-anchor="middle" font-size="12" fill="${mo.ym===curYm?"var(--ink)":"var(--mute)"}" font-weight="${mo.ym===curYm?800:400}">${mo.m}月</text>`});
-    g+=`<line x1="${L}" x2="${W-10}" y1="${B}" y2="${B}" stroke="var(--mute)"/>`;
-    return `<div class="gchart"><h4>月ごとのコスト（${reiwa(sy)}年度・税抜） <span>円</span></h4><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="月ごとのコスト">${g}</svg></div>`})();
+  // 月ごとの積み上げ棒グラフ（肥料・重油・灯油 = 左の目盛り）。苗代は金額が大きいので、細い棒で右の目盛りに分けて出す
+  const chart=(()=>{const RC=CCATS.filter(c=>c[0]!=="苗代"),nae=months.some(mo=>agg[mo.ym].苗代>0),W=680,H=250,L=58,R=nae?62:10,B=H-28,T=12,cw=(W-L-R)/12,
+    mx=niceMax(Math.max(1,...months.map(mo=>RC.reduce((s,c)=>s+agg[mo.ym][c[0]],0)))*1.05),y=v=>B-v/mx*(B-T),
+    mx2=nae?niceMax(Math.max(1,...months.map(mo=>agg[mo.ym].苗代))*1.05):1,y2=v=>B-v/mx2*(B-T),man=t=>t>=1e4?f(t/1e4,t%1e4?1:0)+"万":f(t,0);
+    let g=[0,mx/2,mx].map(t=>`<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${L-6}" y="${y(t)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${man(t)}</text>`).join("");
+    if(nae)g+=[0,mx2/2,mx2].map(t=>`<text x="${W-R+6}" y="${y2(t)+4}" font-size="12" fill="var(--mute)">${man(t)}</text>`).join("");
+    months.forEach((mo,i)=>{const a=agg[mo.ym],x=L+i*cw+cw*(nae?0.1:0.18),w=cw*(nae?0.52:0.64);let top=B;
+      for(const [c,col] of RC){const v=a[c];if(!(v>0))continue;const h=Math.max(1,v/mx*(B-T));g+=`<rect x="${x}" y="${top-h}" width="${w}" height="${Math.max(0,h-2)}" rx="3" fill="${col}"${a.est&&c!=="肥料"?' fill-opacity=".75"':""}><title>${mo.m}月 ${c} ${yenN(v)}円</title></rect>`;top-=h}
+      const s=RC.reduce((t,c)=>t+a[c[0]],0);if(s>0)g+=`<text x="${x+w/2}" y="${top-5}" text-anchor="middle" font-size="11" fill="var(--ink)" font-weight="700">${s>=1e4?f(s/1e4,1)+"万":yenN(s)}</text>`;
+      if(a.苗代>0){const nx=x+w+2,nw=cw*0.22,ny=y2(a.苗代);g+=`<rect x="${nx}" y="${ny}" width="${nw}" height="${B-ny}" rx="3" fill="var(--c4)"><title>${mo.m}月 苗代 ${yenN(a.苗代)}円（右の目盛り）</title></rect><text x="${nx+nw/2}" y="${ny-5}" text-anchor="middle" font-size="11" fill="var(--ink)" font-weight="700">${f(a.苗代/1e4,0)}万</text>`}
+      g+=`<text x="${L+i*cw+cw/2}" y="${H-8}" text-anchor="middle" font-size="12" fill="${mo.ym===curYm?"var(--ink)":"var(--mute)"}" font-weight="${mo.ym===curYm?800:400}">${mo.m}月</text>`});
+    g+=`<line x1="${L}" x2="${W-R}" y1="${B}" y2="${B}" stroke="var(--mute)"/>`;
+    return `<div class="gchart"><h4>月ごとのコスト（${reiwa(sy)}年度・税抜） <span>円${nae?"　左の目盛り = 肥料・重油・灯油、右の目盛り = 苗代（黄色の細い棒）":""}</span></h4><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="月ごとのコスト">${g}</svg></div>`})();
   // 燃料の量（L）
   const fuelChart=(()=>{const W=680,H=200,L=58,B=H-28,T=12,cw=(W-L-10)/12,mx=niceMax(Math.max(1,...months.map(mo=>Math.max(agg[mo.ym].qty.重油,agg[mo.ym].qty.灯油)))*1.1),y=v=>B-v/mx*(B-T);
     let g=[0,mx/2,mx].map(t=>`<line x1="${L}" x2="${W-10}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${L-6}" y="${y(t)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${f(t,0)}</text>`).join("");
