@@ -285,7 +285,7 @@ function mergeSettings(saved){
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2600)}
 // ================= この iPad の中の保存（IndexedDB）。今までのサーバーの代わり =================
 // しくみは今までと同じ: 1回の保存 = 1つの版。上書きせずに版を足し、一番新しい版を表示します。
-const APP_VER="2026.12.25-4";
+const APP_VER="2026.12.25-5";
 const BUILTIN_IMPORTS=[];
 const KINDS={kansui:r=>r.date,ec:r=>r.date+"_"+r.house,growth:r=>"w"+r.week+"_"+r.house,weather:r=>r.date,env:r=>r.date+"_"+r.house,machine:r=>r.date,calib:r=>r.date+"_"+r.lid,chlorine:r=>r.date+"_"+r.lid,fert:r=>"f"+r.lid,recipe:r=>"r"+r.lid,cost:r=>"c"+r.lid,draft:r=>r.dkey};
 const DB={db:null,recs:[],sets:[]};
@@ -931,31 +931,45 @@ function pvRow(v,name){
   g+=`<g font-size="12" fill="light-dark(#4e342e,#e0d6cc)"><line x1="${ax}" y1="${ground+9}" x2="${bx}" y2="${ground+9}" stroke="currentColor" marker-start="url(#pvTick)" marker-end="url(#pvTick)"/><text x="${bx+8}" y="${ground+13}">株間 ${f(pitch,1)} cm（2条植え）</text></g>`;
   return `<svg viewBox="0 0 ${W.toFixed(0)} ${H}" style="width:${(W/Wmax*100).toFixed(1)}%;height:auto;display:block;border-radius:10px" role="img" aria-label="${esc(name)}の高設ベンチと6株のイメージ"><defs><pattern id="pvFilm" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1.2" fill="#a1887f"/></pattern><marker id="pvTick" viewBox="0 0 2 10" refX="1" refY="5" markerWidth="2" markerHeight="10"><rect width="2" height="10" fill="#888"/></marker></defs>${g}${plants}${marks}</svg>`;
 }
-function pvCard(h,v){
+function pvInfo(h,v){
   const it=(l,x,u,d=1)=>`<span style="white-space:nowrap;margin-right:14px"><span class="meta">${l}</span> <b>${x==null?"—":f(x,d)}${x==null?"":" "+u}</b></span>`;
-  return `<div style="border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--panel)"><div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap"><b style="font-size:18px">${esc(h.name)}</b><span class="meta">${v?`${v.wk}週目（${md(v.date)}）${v.before?"・まだ調査前":v.after?"・最新":""}`:"記録なし"}</span></div>
-  ${pvRow(v,h.name)}
-  ${v?`<div style="font-size:14px;margin-top:4px"><span class="meta">6株の平均：</span>${it("葉数（現在）",v.nowL,"枚")}${it("葉身長",v.len,"cm")}${it("開花花房",v.flw,"番")}${it("収穫花房",v.hrv,"番")}${it("着果数",v.fruit,"個")}${it("芽数",v.bud,"個")}${it("開花距離",v.dist,"cm")}${it("LAI",v.lai,"",2)}</div>`:""}</div>`;
+  return v?`<span class="meta">6株の平均：</span>${it("葉数（現在）",v.nowL,"枚")}${it("葉身長",v.len,"cm")}${it("開花花房",v.flw,"番")}${it("収穫花房",v.hrv,"番")}${it("着果数",v.fruit,"個")}${it("芽数",v.bud,"個")}${it("開花距離",v.dist,"cm")}${it("LAI",v.lai,"",2)}`:"";
 }
-function pvRender(){
-  const L=PV.list;if(!L||!$("#pvGrid"))return;
-  $("#pvGrid").innerHTML=L.map(h=>pvCard(h,pvAt(h.s,PV.t))).join("");
-  $("#pvWeek").textContent=`${Math.round(PV.t)}週目`;$("#pvRange").value=PV.t;
+// 号棟ごとに、再生ボタン・時間の棒・週を持つ
+function pvDraw(k){
+  const h=PV.list[k],st=PV.st[k],box=document.querySelector(`[data-pv="${k}"]`);if(!box)return;
+  const v=pvAt(h.s,st.t);
+  box.querySelector(".pvPic").innerHTML=pvRow(v,h.name);
+  box.querySelector(".pvInfo").innerHTML=pvInfo(h,v);
+  box.querySelector(".pvWk").textContent=`${Math.round(st.t)}週目`;
+  box.querySelector(".pvDate").textContent=v?`（${md(v.date)}）${v.before?"・まだ調査前":v.after?"・最新":""}`:"";
+  box.querySelector(".pvRange").value=st.t;
 }
-function pvStop(){if(PV.timer){clearInterval(PV.timer);PV.timer=null}const b=$("#pvPlay");if(b)b.textContent="▶ 再生"}
+function pvStop(k){
+  const ks=k==null?Object.keys(PV.st||{}):[k];
+  for(const i of ks){const st=PV.st[i];if(st&&st.timer){clearInterval(st.timer);st.timer=null}const b=document.querySelector(`[data-pv="${i}"] .pvPlay`);if(b)b.textContent="▶ 再生"}
+}
+function pvPlay(k){
+  const st=PV.st[k];if(st.timer)return pvStop(k);
+  if(st.t>=st.w1)st.t=st.w0;
+  const b=document.querySelector(`[data-pv="${k}"] .pvPlay`);if(b)b.textContent="⏸ 止める";
+  st.timer=setInterval(()=>{const box=document.querySelector(`[data-pv="${k}"]`);if(!box||!box.offsetParent)return pvStop(k);st.t=Math.min(st.w1,st.t+0.08);pvDraw(k);if(st.t>=st.w1)pvStop(k)},60);
+}
 function openPlantView(host){
-  pvStop();PV.list=pvSeries();
-  const ws=PV.list.flatMap(h=>h.s.map(o=>o.r.week));
-  if(!ws.length){host.querySelector("#pvBox").innerHTML=`<div class="empty">まだ記録がありません</div>`;return}
-  const w0=Math.min(...ws),w1=Math.max(...ws);if(!(PV.t>=w0&&PV.t<=w1))PV.t=w1;
-  host.querySelector("#pvBox").innerHTML=`<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px"><button type="button" class="primary" id="pvPlay">▶ 再生</button><span id="pvWeek" style="font-size:24px;font-weight:800"></span><span class="meta">1週目から順に、生育調査の平均値で株を描きます。週と週の間はなめらかにつないでいます。</span></div>
-  <input type="range" id="pvRange" min="${w0}" max="${w1}" step="0.05" value="${PV.t}" style="width:100%;height:36px">
-  <div style="display:flex;justify-content:space-between" class="meta"><span>${w0}週目</span><span>${w1}週目</span></div>
-  <div id="pvGrid" style="display:grid;gap:12px;margin-top:8px"></div>
-  <p class="meta">高設ベンチを横から見た絵で、調査した6株を株間（2条植えなので1条の株間×2：1号棟 23cm・4号棟 20cm。設定で変えられます）の間隔で並べ、1株ずつその株の値で描いています。葉の数は「葉数（現在）」、大きさは葉身長、花房の数は開花花房、実の数は着果数（赤い実 = 収穫花房まで進んだ分、白い花 = 開花中の花房の先）、花房の長さは開花距離、太さは果房軸の太さ、クラウンの数は芽数から描いています。絵は目安です。</p>`;
-  pvRender();
-  $("#pvRange").oninput=e=>{pvStop();PV.t=+e.target.value;pvRender()};
-  $("#pvPlay").onclick=()=>{if(PV.timer)return pvStop();if(PV.t>=w1)PV.t=w0;$("#pvPlay").textContent="⏸ 止める";PV.timer=setInterval(()=>{if(!$("#pvGrid")||!$("#pvGrid").offsetParent)return pvStop();PV.t=Math.min(w1,PV.t+0.08);pvRender();if(PV.t>=w1)pvStop()},60)};
+  pvStop();PV.list=pvSeries();PV.st={};
+  const box=host.querySelector("#pvBox");
+  if(!PV.list.some(h=>h.s.length)){box.innerHTML=`<div class="empty">まだ記録がありません</div>`;return}
+  box.innerHTML=`<div class="bar" style="margin-bottom:8px"><button type="button" class="small" id="pvAll">▶ 全部の号棟を同時に再生</button><span class="meta">号棟ごとの「▶ 再生」で、その号棟だけを1週目から育てて見られます。</span></div>`+
+  PV.list.map((h,k)=>{const ws=h.s.map(o=>o.r.week),w0=ws.length?Math.min(...ws):1,w1=ws.length?Math.max(...ws):1;PV.st[k]={t:w1,w0,w1,timer:null};
+    return `<div data-pv="${k}" style="border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--panel);margin-bottom:12px">
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><b style="font-size:18px">${esc(h.name)}</b>${ws.length?`<button type="button" class="primary small pvPlay">▶ 再生</button>`:""}<span class="pvWk" style="font-size:22px;font-weight:800"></span><span class="meta pvDate"></span></div>
+    ${ws.length?`<input type="range" class="pvRange" min="${w0}" max="${w1}" step="0.05" value="${w1}" style="width:100%;height:32px"><div style="display:flex;justify-content:space-between" class="meta"><span>${w0}週目</span><span>${w1}週目</span></div>`:`<p class="meta">まだ記録がありません</p><input type="range" class="pvRange" hidden>`}
+    <div class="pvPic"></div><div class="pvInfo" style="font-size:14px;margin-top:4px"></div></div>`}).join("")+
+  `<p class="meta">高設ベンチを横から見た絵で、調査した6株を株間（2条植えなので1条の株間×2：設定で変えられます）の間隔で並べ、1株ずつその株の値で描いています。葉の数は「葉数（現在）」、大きさは葉身長、花房の数は開花花房、実の数は着果数（赤い実 = 収穫花房まで進んだ分、白い花 = 開花中の花房の先）、花房の長さは開花距離、太さは果房軸の太さ、クラウンの数は芽数から描いています。週と週の間はなめらかにつないでいます。絵は目安です。</p>`;
+  PV.list.forEach((h,k)=>{pvDraw(k);const el=box.querySelector(`[data-pv="${k}"]`);
+    const pb=el.querySelector(".pvPlay");if(pb)pb.onclick=()=>pvPlay(k);
+    el.querySelector(".pvRange").oninput=e=>{pvStop(k);PV.st[k].t=+e.target.value;pvDraw(k)}});
+  $("#pvAll").onclick=()=>{const any=Object.values(PV.st).some(x=>x.timer);if(any)return pvStop();PV.list.forEach((h,k)=>{if(h.s.length){PV.st[k].t=PV.st[k].w0;pvPlay(k)}})};
 }
 // 生育調査の折れ線グラフ (項目ごと・号棟を色分け。横軸 = 週)
 const GCHART=[...GITEMS.map(it=>({l:it.label,u:it.unit,v:o=>o.a[it.k],d:it.k==="axis"?3:2})),{l:"葉数（累計）",u:"枚/株",v:o=>o.cum,d:1},{l:"葉数（現在）",u:"枚/株",v:o=>o.nowL,d:1},{l:"葉数増加スピード",u:"枚/日",v:o=>o.speed,d:3},{l:"葉面積増加スピード",u:"㎠/日",v:o=>o.aSpeed,d:1},{l:"葉面積（累計）",u:"㎠",v:o=>o.area,d:0},{l:"株あたり葉面積",u:"㎠",v:o=>o.perPlant,d:0},{l:"LAI",u:"",v:o=>o.lai,d:2}];
