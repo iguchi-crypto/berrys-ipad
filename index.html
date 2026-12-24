@@ -116,7 +116,7 @@ table.in th:first-child,table.in td:first-child{position:sticky;left:0;backgroun
 .sticky{position:sticky;top:var(--hh,60px);z-index:5;background:var(--leaf);color:#fff;border-radius:10px;padding:8px 14px;display:flex;flex-wrap:wrap;gap:4px 22px;margin-bottom:12px;font-size:15px}
 .sticky b{font-size:19px}
 .routine td,.routine th{text-align:center}.routine td:first-child,.routine td:nth-child(2){text-align:left}
-.gcharts,.glegend,.stbl{--c1:light-dark(#257de0,#338ced);--c2:light-dark(#f47230,#e76624);--c3:light-dark(#00b894,#00a888);--c4:light-dark(#f2a600,#d28e05);}
+.gcharts,.glegend,.stbl{--c1:light-dark(#257de0,#338ced);--c2:light-dark(#f47230,#e76624);--c3:light-dark(#00b894,#00a888);--c4:light-dark(#f2a600,#d28e05);--c5:light-dark(#ee7fac,#e24d8b);}
 .gcharts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px;margin:8px 0 18px}
 .gchart{border:1px solid var(--line);border-radius:10px;padding:8px 10px 4px;background:var(--panel);position:relative}
 .gchart h4{margin:0;font-size:15px}.gchart h4 span{font-weight:400;color:var(--mute);font-size:13px}
@@ -285,7 +285,7 @@ function mergeSettings(saved){
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2600)}
 // ================= この iPad の中の保存（IndexedDB）。今までのサーバーの代わり =================
 // しくみは今までと同じ: 1回の保存 = 1つの版。上書きせずに版を足し、一番新しい版を表示します。
-const APP_VER="2026.12.25-12";
+const APP_VER="2026.12.25-13";
 const BUILTIN_IMPORTS=[];
 const KINDS={kansui:r=>r.date,ec:r=>r.date+"_"+r.house,growth:r=>"w"+r.week+"_"+r.house,weather:r=>r.date,env:r=>r.date+"_"+r.house,machine:r=>r.date,calib:r=>r.date+"_"+r.lid,chlorine:r=>r.date+"_"+r.lid,fert:r=>"f"+r.lid,recipe:r=>"r"+r.lid,cost:r=>"c"+r.lid,draft:r=>r.dkey};
 const DB={db:null,recs:[],sets:[]};
@@ -1752,7 +1752,9 @@ function openUpkeep(){
 // ================= コスト管理（肥料・重油・灯油） =================
 // 記録は kind=cost（lid ごと）。data: cat(肥料/重油/灯油) name qty unit kg amount tax(税抜/税込) price(円/L・見込み用) est where vendor src memo
 // 金額はすべて税抜にそろえて集計する（税込は ÷1.1）。量だけの燃料は、入れた単価 × 量 を「見込み」として数える。
-const CCATS=[["肥料","var(--c3)"],["重油","var(--c2)"],["灯油","var(--c1)"],["苗代","var(--c4)"]];
+const CCATS=[["肥料","var(--c3)"],["重油","var(--c2)"],["灯油","var(--c1)"],["苗代","var(--c4)"],["防除","var(--c5)"]];
+// ベリーズ防除アプリの経費（パソコン版だけ。サーバーが防除アプリのデータを読む）。年度ごとに覚えておく
+const BOJO={};
 // 苗の本数（設定の系統の ベット長 ÷ 株間 の合計）
 const naeCount=()=>Math.round(S.systems.reduce((a,x)=>a+(num(x.bed)&&num(x.pitch)?num(x.bed)/num(x.pitch):0),0));
 const costEx=d=>{const a=num(d.amount);if(a!=null)return d.tax==="税込"?a/1.1:a;const q=num(d.qty),p=num(d.price);return q!=null&&p!=null?q*p:null};
@@ -1765,8 +1767,8 @@ function openCost(sy){
   const fm=LS.get("costFertMode","use")==="buy"?"buy":"use";
   const rows=recs("cost").filter(r=>r.date>=start&&r.date<=end).sort((a,b)=>b.date.localeCompare(a.date));
   const months=Array.from({length:12},(_,i)=>{const m=(8+i)%12+1,y=m>=9?sy:sy+1;return {m,ym:`${y}-${String(m).padStart(2,"0")}`}});
-  const agg={};for(const mo of months)agg[mo.ym]={肥料:0,重油:0,灯油:0,苗代:0,qty:{重油:0,灯油:0,苗代:0},est:false,made:0};
-  const tot={肥料:0,重油:0,灯油:0,苗代:0},qty={重油:0,灯油:0,苗代:0,肥料kg:0};let nEst=0;
+  const agg={};for(const mo of months)agg[mo.ym]={肥料:0,重油:0,灯油:0,苗代:0,防除:0,qty:{重油:0,灯油:0,苗代:0},est:false,made:0};
+  const tot={肥料:0,重油:0,灯油:0,苗代:0,防除:0},qty={重油:0,灯油:0,苗代:0,肥料kg:0};let nEst=0;
   const byItem={};let nNoPrice=0;
   for(const r of rows){const d=r.data,v=costEx(d),a=agg[r.date.slice(0,7)];if(!a||!CCATS.some(c=>c[0]===d.cat))continue;
     if(d.cat==="肥料"){if(fm==="use"){a.made+=v||0;continue}const k=fertKey(d.name)||d.name;const o=byItem[k]||(byItem[k]={name:d.name,amt:0,kg:0,n:0});o.amt+=v||0;o.kg+=num(d.kg)||0;o.n++}
@@ -1777,7 +1779,10 @@ function openCost(sy){
     if(fm==="buy"){a.made+=c.total||0;continue}
     a.肥料+=c.total||0;tot.肥料+=c.total||0;nNoPrice+=c.missing;
     for(const [tk] of FTANKS){const t=c.tanks[tk];if(!t)continue;for(const x of t.lines){if(!x.name||x.w==null)continue;const k=fertKey(x.name)||x.name;const o=byItem[k]||(byItem[k]={name:x.name,amt:0,kg:0,n:0});o.amt+=x.cost||0;o.kg+=x.kg||0;o.n++;qty.肥料kg+=x.kg||0}}}
-  const all=tot.肥料+tot.重油+tot.灯油+tot.苗代, curYm=today().slice(0,7), nM=months.filter(m=>m.ym<=curYm&&m.ym>=start.slice(0,7)).length||1;
+  const BJ=BOJO[sy];
+  if(INFO&&INFO.platform&&!BJ){BOJO[sy]={loading:true};api("/api/bojo/cost?sy="+sy).then(d=>{BOJO[sy]=d;if(!$("#v-cost").hidden)openCost(sy)}).catch(e=>{BOJO[sy]={ok:false,error:e.message}})}
+  if(BJ&&BJ.ok)for(const [ym,m] of Object.entries(BJ.months)){const a=agg[ym];if(a){a.防除+=m.total||0;tot.防除+=m.total||0}}
+  const all=tot.肥料+tot.重油+tot.灯油+tot.苗代+tot.防除, curYm=today().slice(0,7), nM=months.filter(m=>m.ym<=curYm&&m.ym>=start.slice(0,7)).length||1;
   const noPrice=rows.filter(r=>(r.data.cat==="重油"||r.data.cat==="灯油")&&costEx(r.data)==null);
   const card=(l,v,sub,cls)=>`<div class="sk${cls?" "+cls:""}"><div class="skl">${l}</div><div class="skv"${String(v).length>9?' style="font-size:clamp(20px,2.4vw,28px)"':""}>${v}<small>円</small></div><div class="sks">${sub||""}</div></div>`;
   const yenN=v=>Math.round(v).toLocaleString("ja-JP");
@@ -1805,24 +1810,32 @@ function openCost(sy){
   // 肥料の内訳
   const items=Object.values(byItem).sort((a,b)=>b.amt-a.amt), iMax=items.length?items[0].amt:1;
   const legend=`<div class="glegend">${CCATS.map(([c,col])=>`<span><i style="background:${col};height:10px;width:14px"></i>${c}</span>`).join("")}</div>`;
-  host.innerHTML=`<h2>コスト管理（肥料・重油・灯油・苗代）</h2>
+  host.innerHTML=`<h2>コスト管理（肥料・重油・灯油・苗代・防除）</h2>
   <div class="sub"><span class="meta">年度（9/1〜8/31）</span><div class="tabs" id="cSeason">${costSeasons().map(y=>`<button data-y="${y}" aria-pressed="${y===sy}">${reiwa(y)}年度（${y}/9〜）</button>`).join("")}</div></div>
   <div class="sub"><span class="meta">肥料の数え方</span><div class="tabs" id="cFm"><button data-m="use" aria-pressed="${fm==="use"}">肥料の作成で使った分</button><button data-m="buy" aria-pressed="${fm==="buy"}">買った分（請求書）</button></div></div>
   ${fm==="use"&&nNoPrice?`<p class="meta"><span class="ng">肥料の作成記録に、単価が入っていない肥料が ${nNoPrice} 件あり、金額に入っていません。</span>「肥料の作成」の単価を入れてください。</p>`:""}
   <div class="skg">
   ${card(`${reiwa(sy)}年度の合計`,yenN(all),`1か月あたり 約 ${yenN(all/nM)} 円（${nM}か月）`,"main")}
-  ${CCATS.map(([c])=>card(c,!tot[c]&&qty[c]?"—":yenN(tot[c]),c==="苗代"?(qty.苗代?`${f(qty.苗代,0)} 本${tot.苗代?`　1本 約 ${f(tot.苗代/qty.苗代,1)} 円`:""}`:"下の「苗代」で入れてください"):c==="肥料"?(qty.肥料kg?`約 ${f(qty.肥料kg,0)} kg`:"")+(all?`　全体の ${f(tot[c]/all*100,0)}%`:""):`${f(qty[c],0)} L${tot[c]&&qty[c]?`　1L 約 ${f(tot[c]/qty[c],1)} 円`:qty[c]?`<br><span class="ng">単価を入れると金額が出ます</span>`:""}`)).join("")}
+  ${CCATS.filter(c=>c[0]!=="防除"||(INFO&&INFO.platform)).map(([c])=>card(c,!tot[c]&&qty[c]?"—":yenN(tot[c]),c==="防除"?(!BJ||BJ.loading?"防除アプリから読み込み中…":!BJ.ok?`<span class="ng">${esc(BJ.error||"読めませんでした")}</span>`:`ベリーズ防除アプリから${BJ.missing.length?`<br><span class="ng">単価なし ${BJ.missing.length} 品目</span>`:""}`):c==="苗代"?(qty.苗代?`${f(qty.苗代,0)} 本${tot.苗代?`　1本 約 ${f(tot.苗代/qty.苗代,1)} 円`:""}`:"下の「苗代」で入れてください"):c==="肥料"?(qty.肥料kg?`約 ${f(qty.肥料kg,0)} kg`:"")+(all?`　全体の ${f(tot[c]/all*100,0)}%`:""):`${f(qty[c],0)} L${tot[c]&&qty[c]?`　1L 約 ${f(tot[c]/qty[c],1)} 円`:qty[c]?`<br><span class="ng">単価を入れると金額が出ます</span>`:""}`)).join("")}
   </div>
   ${nEst||noPrice.length?`<p class="meta">${nEst?`金額がまだ分からない燃料 ${nEst} 件は、入れた単価 × 量 の<b>見込み</b>で数えています（グラフでは少し薄い色）。`:""}${noPrice.length?`<span class="ng">単価も金額もない燃料が ${noPrice.length} 件あり、金額に入っていません。</span>下の記録で単価を入れてください。`:""}</p>`:""}
   ${legend}<div class="gcharts" style="grid-template-columns:1fr;max-width:760px">${chart}</div>
   <div class="gcharts" style="grid-template-columns:1fr;max-width:760px">${fuelChart}</div>
-  <h3>月ごとの表（税抜）</h3><div class="scroll"><table class="stbl"><thead><tr><th class="l">月</th><th>肥料</th><th>重油</th><th>重油の量</th><th>灯油</th><th>灯油の量</th><th>苗代</th><th>合計</th><th class="meta">${fm==="use"?"参考: 買った肥料":"参考: 肥料の作成で使った分"}</th></tr></thead><tbody>
-  ${months.map(mo=>{const a=agg[mo.ym],s=CCATS.reduce((t,c)=>t+a[c[0]],0);return `<tr${mo.ym===curYm?' class="cur"':""}><td class="l"><b>${mo.m}月</b></td><td>${a.肥料?yenN(a.肥料):"—"}</td><td>${a.重油?yenN(a.重油):"—"}</td><td class="meta">${a.qty.重油?f(a.qty.重油,0)+" L":""}</td><td>${a.灯油?yenN(a.灯油):"—"}</td><td class="meta">${a.qty.灯油?f(a.qty.灯油,0)+" L":""}</td><td>${a.苗代?yenN(a.苗代):"—"}</td><td><b>${s?yenN(s):"—"}</b>${a.est?'<br><span class="meta">見込みを含む</span>':""}</td><td class="meta">${a.made?yenN(a.made):""}</td></tr>`}).join("")}
-  <tr><td class="l"><b>合計</b></td><td><b>${yenN(tot.肥料)}</b></td><td><b>${yenN(tot.重油)}</b></td><td class="meta">${f(qty.重油,0)} L</td><td><b>${yenN(tot.灯油)}</b></td><td class="meta">${f(qty.灯油,0)} L</td><td><b>${yenN(tot.苗代)}</b></td><td><b>${yenN(all)}</b></td><td></td></tr>
+  <h3>月ごとの表（税抜）</h3><div class="scroll"><table class="stbl"><thead><tr><th class="l">月</th><th>肥料</th><th>重油</th><th>重油の量</th><th>灯油</th><th>灯油の量</th><th>苗代</th><th>防除</th><th>合計</th><th class="meta">${fm==="use"?"参考: 買った肥料":"参考: 肥料の作成で使った分"}</th></tr></thead><tbody>
+  ${months.map(mo=>{const a=agg[mo.ym],s=CCATS.reduce((t,c)=>t+a[c[0]],0);return `<tr${mo.ym===curYm?' class="cur"':""}><td class="l"><b>${mo.m}月</b></td><td>${a.肥料?yenN(a.肥料):"—"}</td><td>${a.重油?yenN(a.重油):"—"}</td><td class="meta">${a.qty.重油?f(a.qty.重油,0)+" L":""}</td><td>${a.灯油?yenN(a.灯油):"—"}</td><td class="meta">${a.qty.灯油?f(a.qty.灯油,0)+" L":""}</td><td>${a.苗代?yenN(a.苗代):"—"}</td><td>${a.防除?yenN(a.防除):"—"}</td><td><b>${s?yenN(s):"—"}</b>${a.est?'<br><span class="meta">見込みを含む</span>':""}</td><td class="meta">${a.made?yenN(a.made):""}</td></tr>`}).join("")}
+  <tr><td class="l"><b>合計</b></td><td><b>${yenN(tot.肥料)}</b></td><td><b>${yenN(tot.重油)}</b></td><td class="meta">${f(qty.重油,0)} L</td><td><b>${yenN(tot.灯油)}</b></td><td class="meta">${f(qty.灯油,0)} L</td><td><b>${yenN(tot.苗代)}</b></td><td><b>${yenN(tot.防除)}</b></td><td><b>${yenN(all)}</b></td><td></td></tr>
   </tbody></table></div>
   <p class="meta">${fm==="use"?"肥料は「肥料の作成」で原液に使った量 × 単価で数えています。右の「参考」は請求書などで記録した買った金額です（二重に数えないよう、合計には入れていません）。":"肥料は請求書などで記録した買った金額で数えています。右の「参考」は「肥料の作成」で原液に使った分の金額です。"}</p>
   <h3>肥料の内訳（${fm==="use"?"使った":"買った"}金額の多い順）</h3>${items.length?`<div class="scroll"><table class="stbl"><thead><tr><th class="l">肥料</th><th>金額</th><th class="l" style="min-width:200px"></th><th>量</th><th>回数</th></tr></thead><tbody>${items.map(o=>`<tr><td class="l">${esc(o.name)}</td><td><b>${yenN(o.amt)}</b></td><td class="l"><div class="sbar"><i style="width:${o.amt/iMax*100}%;background:var(--c3)"></i></div></td><td>${o.kg?f(o.kg,1)+" kg":"—"}</td><td>${o.n}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">この年度の肥料の記録はありません${fm==="buy"?"（上で「肥料の作成で使った分」に切り替えると、作成記録から数えます）":""}</div>`}
   ${INFO&&INFO.platform?`<fieldset><legend>経費分析アプリから取り込む</legend><p class="meta" style="margin-top:0">「ヴェリタス経費分析」の請求書・納品書の明細から、肥料・重油・灯油の買い物を探して一覧にします。入れるものにチェックして保存してください（同じものは二度入りません）。</p><div class="bar"><button type="button" class="primary" id="cImp">📥 経費分析アプリから探す</button></div><div id="cImpList"></div></fieldset>`:""}
+  ${INFO&&INFO.platform?`<h3>防除の内訳（ベリーズ防除アプリから）</h3>${(()=>{if(!BJ||BJ.loading)return `<div class="empty">防除アプリのデータを読み込み中…</div>`;if(!BJ.ok)return `<p class="ng">${esc(BJ.error||"読めませんでした")}</p>`;
+    const L=BJ.labels||{},RS={price:"単価が入っていない",pack:"1本・1袋の量が入っていない",amount:"使った量が分からない",count:"本数が入っていない"};
+    const kinds=Object.keys(L).map(k=>[k,Object.values(BJ.months).reduce((t,m)=>t+(m[k]||0),0)]);
+    let h=`<p class="meta" style="margin-top:0">防除アプリの「経費」と同じ計算（散布で使った量 × 単価、天敵・受粉蜂は本数 × 価格）を、散布した日の月で数えています。単価は防除アプリの「在庫」（天敵・受粉蜂は「天敵・受粉蜂」の画面の下）で入れてください。</p>
+    <div class="scroll"><table class="stbl"><thead><tr>${kinds.map(([k])=>`<th>${esc(L[k])}</th>`).join("")}<th>合計</th></tr></thead><tbody><tr>${kinds.map(([,v])=>`<td>${v?yenN(v):"—"}</td>`).join("")}<td><b>${yenN(tot.防除)}</b></td></tr></tbody></table></div>`;
+    if(BJ.items.length)h+=`<div class="scroll"><table class="stbl"><thead><tr><th class="l">資材</th><th class="l">区分</th><th>金額</th><th>使った量</th><th>回数</th></tr></thead><tbody>${BJ.items.slice(0,30).map(o=>`<tr><td class="l">${esc(o.name)}</td><td class="l">${esc(L[o.kind]||o.kind)}</td><td><b>${yenN(o.cost)}</b></td><td>${f(o.amount,o.amount<10?1:0)} ${esc(o.unit||"")}</td><td>${o.count}</td></tr>`).join("")}</tbody></table></div>`;
+    if(BJ.missing.length)h+=`<details style="margin-bottom:18px"${tot.防除?"":" open"}><summary class="ng">金額に入っていないもの（${BJ.missing.length} 品目）</summary><div class="scroll"><table class="stbl"><thead><tr><th class="l">資材</th><th class="l">区分</th><th class="l">理由</th><th>回数</th></tr></thead><tbody>${BJ.missing.map(o=>`<tr><td class="l">${esc(o.name)}</td><td class="l">${esc(L[o.kind]||o.kind)}</td><td class="l">${esc(RS[o.reason]||o.reason)}</td><td>${o.count}</td></tr>`).join("")}</tbody></table></div></details>`;
+    return h})()}`:""}
   <fieldset id="cNae"><legend>苗代</legend>${(()=>{const nr=rows.find(r=>r.data.cat==="苗代"),d=nr?nr.data:{},n=naeCount();
     return `<p class="meta" style="margin-top:0">本数は設定の系統（ベット長 ÷ 株間）から出した <b>${n.toLocaleString("ja-JP")} 本</b>を入れています。違うときは直してください。単価を入れると金額を計算します。</p>
     <div class="row" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,11em),1fr))">
@@ -1835,7 +1848,7 @@ function openCost(sy){
     <div class="bar"><button type="button" class="primary" id="nSave">${nr?"苗代を直す":"苗代を保存"}</button></div>${nr?`<input type="hidden" id="nLid" value="${esc(nr.lid)}">`:""}`})()}</fieldset>
   <fieldset><legend>手で追加する</legend><div class="row" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,11em),1fr))">
    <label>日付<input type="date" id="cDate" value="${today()}" max="${today()}"></label>
-   <label>区分<select id="cCat">${CCATS.map(c=>`<option>${c[0]}</option>`).join("")}</select></label>
+   <label>区分<select id="cCat">${CCATS.filter(c=>c[0]!=="防除").map(c=>`<option>${c[0]}</option>`).join("")}</select></label>
    <label class="wide">品名<input id="cName" placeholder="例: 硝酸カリウム 25kg / A重油"></label>
    <label>量<input id="cQty" inputmode="decimal"></label><label>単位<select id="cUnit"><option>L</option><option>kg</option><option>個</option></select></label>
    <label>金額 (円)<input id="cAmt" inputmode="decimal"></label><label>税<select id="cTax"><option>税抜</option><option>税込</option></select></label>
