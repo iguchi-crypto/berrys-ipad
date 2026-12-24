@@ -121,12 +121,12 @@ table.in th:first-child,table.in td:first-child{position:sticky;left:0;backgroun
 .gchart{border:1px solid var(--line);border-radius:10px;padding:8px 10px 4px;background:var(--panel);position:relative}
 .gchart h4{margin:0;font-size:15px}.gchart h4 span{font-weight:400;color:var(--mute);font-size:13px}
 .gchart svg{display:block;width:100%;height:auto;overflow:visible}
-.skg{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin:10px 0 18px}
-.sk{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:12px 14px}
+.skg{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin:10px 0 18px}
+.sk{min-width:0;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:12px 14px}
 .sk.main{border:2px solid var(--water)}
 .skl{font-size:15px;color:var(--mute);line-height:1.35}
-.skv{font-size:36px;font-weight:800;line-height:1.2;margin:4px 0;font-variant-numeric:tabular-nums}.skv small{font-size:16px;font-weight:600;margin-left:4px;color:var(--mute)}
-.sks{font-size:14px;color:var(--mute);line-height:1.5}
+.skv{font-size:clamp(24px,3.2vw,36px);white-space:nowrap;font-weight:800;line-height:1.2;margin:4px 0;font-variant-numeric:tabular-nums}.skv small{font-size:16px;font-weight:600;margin-left:4px;color:var(--mute)}
+.sks{overflow-wrap:anywhere;font-size:14px;color:var(--mute);line-height:1.5}
 .sdiff{display:inline-block;font-weight:800;font-size:17px;padding:1px 8px;border-radius:8px;white-space:nowrap}
 .sdiff.up{color:var(--okc);background:color-mix(in srgb,var(--okc) 12%,transparent)}.sdiff.dn{color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,transparent)}
 table.stbl{font-size:17px}table.stbl td{vertical-align:middle;padding:9px 10px}table.stbl tr.fut td{color:var(--mute)}table.stbl tr.cur td{background:var(--hl)}
@@ -285,7 +285,7 @@ function mergeSettings(saved){
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2600)}
 // ================= この iPad の中の保存（IndexedDB）。今までのサーバーの代わり =================
 // しくみは今までと同じ: 1回の保存 = 1つの版。上書きせずに版を足し、一番新しい版を表示します。
-const APP_VER="2026.12.25-9";
+const APP_VER="2026.12.25-10";
 const BUILTIN_IMPORTS=[];
 const KINDS={kansui:r=>r.date,ec:r=>r.date+"_"+r.house,growth:r=>"w"+r.week+"_"+r.house,weather:r=>r.date,env:r=>r.date+"_"+r.house,machine:r=>r.date,calib:r=>r.date+"_"+r.lid,chlorine:r=>r.date+"_"+r.lid,fert:r=>"f"+r.lid,recipe:r=>"r"+r.lid,cost:r=>"c"+r.lid,draft:r=>r.dkey};
 const DB={db:null,recs:[],sets:[]};
@@ -1777,7 +1777,7 @@ function openCost(sy){
     for(const [tk] of FTANKS){const t=c.tanks[tk];if(!t)continue;for(const x of t.lines){if(!x.name||x.w==null)continue;const k=fertKey(x.name)||x.name;const o=byItem[k]||(byItem[k]={name:x.name,amt:0,kg:0,n:0});o.amt+=x.cost||0;o.kg+=x.kg||0;o.n++;qty.肥料kg+=x.kg||0}}}
   const all=tot.肥料+tot.重油+tot.灯油, curYm=today().slice(0,7), nM=months.filter(m=>m.ym<=curYm&&m.ym>=start.slice(0,7)).length||1;
   const noPrice=rows.filter(r=>r.data.cat!=="肥料"&&costEx(r.data)==null);
-  const card=(l,v,sub,cls)=>`<div class="sk${cls?" "+cls:""}"><div class="skl">${l}</div><div class="skv">${v}<small>円</small></div><div class="sks">${sub||""}</div></div>`;
+  const card=(l,v,sub,cls)=>`<div class="sk${cls?" "+cls:""}"><div class="skl">${l}</div><div class="skv"${String(v).length>9?' style="font-size:clamp(20px,2.4vw,28px)"':""}>${v}<small>円</small></div><div class="sks">${sub||""}</div></div>`;
   const yenN=v=>Math.round(v).toLocaleString("ja-JP");
   // 月ごとの積み上げ棒グラフ
   const chart=(()=>{const W=680,H=250,L=58,B=H-28,T=12,cw=(W-L-10)/12,mx=niceMax(Math.max(1,...months.map(mo=>CCATS.reduce((s,c)=>s+agg[mo.ym][c[0]],0)))*1.05),y=v=>B-v/mx*(B-T);
@@ -1817,14 +1817,14 @@ function openCost(sy){
   <p class="meta">${fm==="use"?"肥料は「肥料の作成」で原液に使った量 × 単価で数えています。右の「参考」は請求書などで記録した買った金額です（二重に数えないよう、合計には入れていません）。":"肥料は請求書などで記録した買った金額で数えています。右の「参考」は「肥料の作成」で原液に使った分の金額です。"}</p>
   <h3>肥料の内訳（${fm==="use"?"使った":"買った"}金額の多い順）</h3>${items.length?`<div class="scroll"><table class="stbl"><thead><tr><th class="l">肥料</th><th>金額</th><th class="l" style="min-width:200px"></th><th>量</th><th>回数</th></tr></thead><tbody>${items.map(o=>`<tr><td class="l">${esc(o.name)}</td><td><b>${yenN(o.amt)}</b></td><td class="l"><div class="sbar"><i style="width:${o.amt/iMax*100}%;background:var(--c3)"></i></div></td><td>${o.kg?f(o.kg,1)+" kg":"—"}</td><td>${o.n}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">この年度の肥料の記録はありません${fm==="buy"?"（上で「肥料の作成で使った分」に切り替えると、作成記録から数えます）":""}</div>`}
   ${INFO&&INFO.platform?`<fieldset><legend>経費分析アプリから取り込む</legend><p class="meta" style="margin-top:0">「ヴェリタス経費分析」の請求書・納品書の明細から、肥料・重油・灯油の買い物を探して一覧にします。入れるものにチェックして保存してください（同じものは二度入りません）。</p><div class="bar"><button type="button" class="primary" id="cImp">📥 経費分析アプリから探す</button></div><div id="cImpList"></div></fieldset>`:""}
-  <fieldset><legend>手で追加する</legend><div class="row">
+  <fieldset><legend>手で追加する</legend><div class="row" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,11em),1fr))">
    <label>日付<input type="date" id="cDate" value="${today()}" max="${today()}"></label>
    <label>区分<select id="cCat">${CCATS.map(c=>`<option>${c[0]}</option>`).join("")}</select></label>
    <label class="wide">品名<input id="cName" placeholder="例: 硝酸カリウム 25kg / A重油"></label>
-   <label>量<input id="cQty" inputmode="decimal" style="width:6em"></label><label>単位<select id="cUnit"><option>L</option><option>kg</option><option>個</option></select></label>
-   <label>金額 (円)<input id="cAmt" inputmode="decimal" style="width:8em"></label><label>税<select id="cTax"><option>税抜</option><option>税込</option></select></label>
-   <label>単価 (円/L・税抜)<input id="cPrice" inputmode="decimal" style="width:6em" placeholder="金額がないとき"></label>
-   <label>場所<input id="cWhere" style="width:9em"></label><label class="wide">メモ<input id="cMemo"></label>
+   <label>量<input id="cQty" inputmode="decimal"></label><label>単位<select id="cUnit"><option>L</option><option>kg</option><option>個</option></select></label>
+   <label>金額 (円)<input id="cAmt" inputmode="decimal"></label><label>税<select id="cTax"><option>税抜</option><option>税込</option></select></label>
+   <label>単価 (円/L・税抜)<input id="cPrice" inputmode="decimal" placeholder="例 120"></label>
+   <label>場所<input id="cWhere"></label><label class="wide">メモ<input id="cMemo"></label>
    <label>入力者<select id="cUser">${userOpts(LS.get("user",""))}</select></label></div>
    <div class="bar"><button type="button" class="primary" id="cAdd">追加</button></div></fieldset>
   <h3>記録（${reiwa(sy)}年度・${rows.length} 件）</h3>${rows.length?`<div class="scroll"><table><thead><tr><th>日付</th><th class="l">区分</th><th class="l">品名</th><th>量</th><th>金額（税抜）</th><th>単価 (円/L)</th><th class="l">場所</th><th class="l">取り込み元</th><th></th></tr></thead><tbody>${rows.map(r=>{const d=r.data,v=costEx(d);return `<tr><td>${md(r.date)}</td><td class="l">${esc(d.cat)}</td><td class="l">${esc(d.name||"")}</td><td>${d.qty!==""&&d.qty!=null?f(num(d.qty),1)+" "+esc(d.unit||""):""}${d.kg&&d.unit!=="kg"?`<br><span class="meta">${f(num(d.kg),1)} kg</span>`:""}</td><td>${v==null?'<span class="ng">—</span>':yenN(v)+(costEst(d)?'<br><span class="meta">見込み</span>':"")}</td><td>${d.cat==="肥料"?"":`<input class="cP" data-k="${esc(r.key)}" inputmode="decimal" value="${esc(d.price??"")}" style="width:5em" ${num(d.amount)!=null?'disabled title="金額があります"':""}>`}</td><td class="l">${esc(d.where||"")}</td><td class="l meta">${esc(d.vendor||"")}${d.src?"<br>"+esc(d.src):""}</td><td><button class="small" data-del="${esc(r.key)}">✕</button></td></tr>`}).join("")}</tbody></table></div><p class="meta">燃料の単価を入れて欄の外を押すと、見込みの金額として保存します。</p>`:`<div class="empty">この年度の記録はまだありません</div>`}`;
