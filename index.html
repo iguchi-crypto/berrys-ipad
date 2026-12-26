@@ -285,7 +285,7 @@ function mergeSettings(saved){
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2600)}
 // ================= この iPad の中の保存（IndexedDB）。今までのサーバーの代わり =================
 // しくみは今までと同じ: 1回の保存 = 1つの版。上書きせずに版を足し、一番新しい版を表示します。
-const APP_VER="2026.12.25-13";
+const APP_VER="2026.12.26-1";
 const BUILTIN_IMPORTS=[];
 const KINDS={kansui:r=>r.date,ec:r=>r.date+"_"+r.house,growth:r=>"w"+r.week+"_"+r.house,weather:r=>r.date,env:r=>r.date+"_"+r.house,machine:r=>r.date,calib:r=>r.date+"_"+r.lid,chlorine:r=>r.date+"_"+r.lid,fert:r=>"f"+r.lid,recipe:r=>"r"+r.lid,cost:r=>"c"+r.lid,draft:r=>r.dkey};
 const DB={db:null,recs:[],sets:[]};
@@ -1440,7 +1440,7 @@ function hvParse(text,date){
   const C={temp:ix(/^温度\(/),rh:ix(/^相対湿度/),co2:ix(/^CO2濃度/),vpd:ix(/^飽差\(/),sr:ix(/^日射 \(補正後\)/),out:ix(/^外気温度/),wd:ix(/^風向/),ws:ix(/^風速/),rain:ix(/^雨 ON/),
     heatSet:ix(/^暖房設定/),ventSet:ix(/^換気温度設定/),keep:ix(/^保温 開度/),shade:ix(/^遮光 開度/),skL:ix(/^側窓左 開度/),skR:ix(/^側窓右 開度/),
     h1:ix(/^加温1 ON/),h2:ix(/^加温2 ON/),c2:ix(/^CO2 ON\/OFF/),irr:ix(/^かん水 ON/),alarm:ix(/^警報 ON/),
-    fuel:ix(/^重油使用量/),kero:ix(/^灯油使用量/),heatMin:ix(/^加温積算時間/),irrN:ix(/^かん水回数/)};
+    fuel:ix(/^重油使用量/),kero:ix(/^灯油使用量/),heatMin:ix(/^加温積算時間/),irrN:ix(/^かん水回数/),irrS:ix(/^かん水積算時間/),irrV:ix(/^かん水量\(/)};
   const vents=["A","B","C"].map(s=>({s,L:ix(new RegExp("^"+s+"左 開度")),R:ix(new RegExp("^"+s+"右 開度"))})).filter(v=>v.L>=0||v.R>=0);
   const ext=[];for(let k=1;k<=8;k++){const i=ix(new RegExp("^拡張"+k+" ON"));if(i>=0)ext.push({k,i})}
   const iD=ix(/日時/);if(iD<0||C.temp<0)throw new Error("ハウスナビの計測データではありません");
@@ -1451,7 +1451,15 @@ function hvParse(text,date){
     if(`${m[1]}-${m[2].padStart(2,"0")}-${m[3].padStart(2,"0")}`!==date)continue;
     const o={t:+m[4]*60+ +m[5]};for(const k in C)o[k]=num(r,C[k]);o.v=vents.map(v=>({s:v.s,L:num(r,v.L),R:num(r,v.R)}));o.ext=ext.map(e=>({k:e.k,on:num(r,e.i)===1}));rows.push(o)}
   if(!rows.length)throw new Error(`${md(date)} の行がありません`);
-  return {rows,vents:vents.map(v=>v.s),ext:ext.map(e=>e.k).filter(k=>rows.some(r=>r.ext.find(x=>x.k===k).on))};
+  // かん水は1回が数秒なので、1分ごとの「かん水 ON/OFF」にはほとんど出ない。
+  // そこで日ごとに積み上がる「かん水回数」「かん水積算時間」が増えた分を、その時刻のかん水として数える（0時すぎに0へ戻るのは除く）
+  const irrEv=[];
+  for(let i=1;i<rows.length;i++){const a=rows[i-1],b=rows[i];
+    const dn=b.irrN!=null&&a.irrN!=null&&b.irrN>a.irrN?b.irrN-a.irrN:0, ds=b.irrS!=null&&a.irrS!=null&&b.irrS>a.irrS?b.irrS-a.irrS:0;
+    if(dn>0||ds>0||b.irr===1&&a.irr!==1)irrEv.push({t:b.t,n:Math.max(1,dn),sec:ds,ml:b.irrV!=null&&a.irrV!=null&&b.irrV>a.irrV?b.irrV-a.irrV:null})}
+  for(const r of rows){let n=0,sec=0,last=null;for(const e of irrEv){if(e.t>r.t)break;n+=e.n;sec+=e.sec;last=e}
+    r.irrCnt=n;r.irrSec=sec;r.irrLast=last;if(last&&r.t-last.t<=3)r.irr=1}
+  return {date,irrEv,rows,vents:vents.map(v=>v.s),ext:ext.map(e=>e.k).filter(k=>rows.some(r=>r.ext.find(x=>x.k===k).on))};
 }
 const hvTime=t=>`${Math.floor(t/60)}:${String(t%60).padStart(2,"0")}`;
 const hvF=(v,d=1)=>v==null?"—":(+v).toFixed(d);
@@ -1494,7 +1502,7 @@ function hvSVG(o,D){
   // 畝・株
   for(let k=0;k<6;k++){const x=X0+40+k*((X1-X0-80)/5);g+=`<rect x="${x-22}" y="${G-34}" width="44" height="14" rx="3" fill="#6d4c41"/>`+[ -12,0,12].map(d=>`<path d="M${x+d},${G-34} q-7,-16 0,-24 q7,8 0,24" fill="#2e7d32"/><circle cx="${x+d+5}" cy="${G-28}" r="3.2" fill="#d32f2f"/>`).join("");
     if(o.irr===1)for(let j=0;j<3;j++)g+=`<circle cx="${x-12+j*12}" cy="${G-14+((o.t*7+j*5)%9)}" r="2.6" fill="#1e88e5"/>`}
-  if(o.irr===1)g+=`<text x="${X0+8}" y="${G+18}" font-size="13" font-weight="700" fill="#e3f2fd">💧 かん水 ON</text>`;
+  if(o.irr===1)g+=`<text x="${X0+8}" y="${G+18}" font-size="13" font-weight="700" fill="#e3f2fd">💧 かん水 ${o.irrLast?hvTime(o.irrLast.t)+(o.irrLast.sec?`（${o.irrLast.sec}秒）`:""):"ON"}</text>`;
   // 暖房機 1・2
   const heater=(x,on,n)=>`<g transform="translate(${x},${G-78})"><rect width="44" height="40" rx="5" fill="${on?"#ef6c00":"#78909c"}"/><text x="22" y="16" text-anchor="middle" font-size="11" fill="#fff" font-weight="700">暖房${n}</text><text x="22" y="32" text-anchor="middle" font-size="12" fill="#fff">${on?"ON":"OFF"}</text>${on?`<path d="M14,0 q-6,-12 2,-20 q0,8 6,10 q2,-8 -2,-14 q12,8 6,24 z" fill="#ffb300"/><path d="M48,10 q14,-4 26,4" stroke="#ff8a65" stroke-width="3" fill="none" stroke-dasharray="5 4"/>`:""}</g>`;
   g+=heater(X0+12,o.h1===1,1)+heater(X0+62,o.h2===1,2);
@@ -1516,7 +1524,7 @@ function hvStrip(D){
   const band=(y,lab,on,c)=>{let s="",a=null;rows.forEach((r,i)=>{const o=on(r);if(o&&a==null)a=r.t;if((!o||i===rows.length-1)&&a!=null){s+=`<rect x="${x(a)}" y="${y}" width="${Math.max(1,x(r.t)-x(a))}" height="12" fill="${c}"/>`;a=null}});return `<text x="${L-6}" y="${y+10}" text-anchor="end" font-size="11" fill="var(--ink)">${lab}</text><rect x="${L}" y="${y}" width="${W-L-R}" height="12" fill="var(--hl)"/>${s}`};
   const ventAvg=r=>{const v=r.v.flatMap(z=>[z.L,z.R]).filter(z=>z!=null&&z>=0);return v.length?v.reduce((a,b)=>a+b,0)/v.length:0};
   let g=`<text x="${L-6}" y="${y0+8}" text-anchor="end" font-size="11" fill="var(--mute)">${hi2}℃</text><text x="${L-6}" y="${y1}" text-anchor="end" font-size="11" fill="var(--mute)">${lo2}℃</text>`+line("out","#90a4ae",1.5)+line("temp","#d84315",2);
-  g+=band(70,"暖房",r=>r.h1===1||r.h2===1,"#ef6c00")+band(86,"CO2",r=>r.c2===1,"#00897b")+band(102,"かん水",r=>r.irr===1,"#1e88e5")+band(118,"天窓開",r=>ventAvg(r)>0,"#2e7d32")+band(134,"保温",r=>r.keep!=null&&r.keep>=0&&r.keep<100,"#8d6e63");
+  g+=band(70,"暖房",r=>r.h1===1||r.h2===1,"#ef6c00")+band(86,"CO2",r=>r.c2===1,"#00897b")+band(102,"かん水",()=>false,"#1e88e5")+(D.irrEv||[]).map(e=>`<rect x="${(x(e.t)-2).toFixed(1)}" y="100" width="4" height="16" rx="1.5" fill="#1e88e5"><title>${hvTime(e.t)} かん水${e.sec?" "+e.sec+"秒":""}</title></rect>`).join("")+band(118,"天窓開",r=>ventAvg(r)>0,"#2e7d32")+band(134,"保温",r=>r.keep!=null&&r.keep>=0&&r.keep<100,"#8d6e63");
   for(let hh=0;hh<=24;hh+=3)g+=`<text x="${x(hh*60)}" y="${H-1}" text-anchor="middle" font-size="10" fill="var(--mute)">${hh}</text>`;
   return `<svg id="hvStrip" viewBox="0 0 ${W} ${H+8}" style="width:100%;height:auto;display:block;touch-action:none;cursor:ew-resize;user-select:none">${g}<line id="hvCur" x1="0" x2="0" y1="0" y2="${H-8}" stroke="var(--ink)" stroke-width="2"/><text x="${L}" y="${y0-0}" font-size="10" fill="#d84315">― 室温</text><text x="${L+50}" y="${y0}" font-size="10" fill="#90a4ae">― 外気</text></svg>`;
 }
@@ -1525,7 +1533,9 @@ function hvShow(i){
   $("#hvPic").innerHTML=hvSVG(o,D);$("#hvClock").textContent=hvTime(o.t);$("#hvRange").value=HV.i;
   const W=760,L=60,R=10,cx=L+o.t/1440*(W-L-R);const c=$("#hvCur");if(c){c.setAttribute("x1",cx);c.setAttribute("x2",cx)}
   const ex=D.ext.map(k=>{const e=o.ext.find(z=>z.k===k);return `<span style="display:inline-block;padding:2px 8px;margin:2px;border-radius:6px;background:${e&&e.on?"var(--okc)":"var(--hl)"};color:${e&&e.on?"#fff":"var(--mute)"}">拡張${k} ${e&&e.on?"ON":"OFF"}</span>`}).join("");
-  $("#hvExt").innerHTML=ex?`<span class="meta">拡張出力: </span>${ex}`:"";
+  const kr=D.date?find("kansui",D.date):null, ev=D.irrEv||[], tot=ev.reduce((a,e)=>a+e.n,0), totS=ev.reduce((a,e)=>a+e.sec,0);
+  const irrTxt=`<div style="margin:4px 0">💧 <b>かん水（ハウスナビ）</b>: この日 ${tot} 回${totS?`・${totS} 秒`:""}${ev.length?`（${ev.map(e=>hvTime(e.t)).join("、")}）`:""}　<span class="meta">この時刻まで ${o.irrCnt||0} 回</span>${kr&&kr.data.times!==""&&kr.data.times!=null?`<br><span class="meta">潅水入力の記録では この日 ${esc(kr.data.times)} 回${String(kr.data.times)!==String(tot)?"（ハウスナビの回数と違います。ハウスナビ以外の機械で潅水している分は CSV に入りません）":""}</span>`:""}</div>`;
+  $("#hvExt").innerHTML=irrTxt+(ex?`<span class="meta">拡張出力: </span>${ex}`:"");
 }
 function hvStop(){if(HV.timer){clearInterval(HV.timer);HV.timer=null}const b=$("#hvPlay");if(b)b.textContent="▶ 再生"}
 function hvOpen(D,title){
