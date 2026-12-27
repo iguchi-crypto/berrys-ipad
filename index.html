@@ -285,7 +285,7 @@ function mergeSettings(saved){
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2600)}
 // ================= この iPad の中の保存（IndexedDB）。今までのサーバーの代わり =================
 // しくみは今までと同じ: 1回の保存 = 1つの版。上書きせずに版を足し、一番新しい版を表示します。
-const APP_VER="2026.12.27-3";
+const APP_VER="2026.12.27-4";
 const BUILTIN_IMPORTS=[];
 const KINDS={kansui:r=>r.date,ec:r=>r.date+"_"+r.house,growth:r=>"w"+r.week+"_"+r.house,weather:r=>r.date,env:r=>r.date+"_"+r.house,machine:r=>r.date,calib:r=>r.date+"_"+r.lid,chlorine:r=>r.date+"_"+r.lid,fert:r=>"f"+r.lid,recipe:r=>"r"+r.lid,cost:r=>"c"+r.lid,draft:r=>r.dkey};
 const DB={db:null,recs:[],sets:[]};
@@ -422,7 +422,20 @@ async function importBackup(file){
   toast(`読み込みました（表示が変わった記録 ${changed} 件）`);renderSettings();
 }
 // ---------- オフライン対応（Service Worker） ----------
-if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{});
+if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).catch(()=>{});
+// 新しい版が出ていたら知らせる（iPad はアプリを閉じないと古い版のまま動き続けるため）。開いたときと、アプリに戻ったときに確かめる
+async function checkNewVersion(){
+  try{const r=await fetch("VERSION.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();
+    if(!v||v===APP_VER||document.getElementById("newVer"))return;
+    const d=document.createElement("div");d.id="newVer";
+    d.style.cssText="position:fixed;left:12px;right:12px;bottom:12px;z-index:9998;background:#1565c0;color:#fff;border-radius:14px;padding:12px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.3);font-size:17px";
+    d.innerHTML=`<span style="flex:1">新しい版（${esc(v)}）があります。今は ${esc(APP_VER)} です。記録は消えません。</span><button type="button" id="newVerGo" style="background:#fff;color:#1565c0;font-weight:700">新しい版にする</button>`;
+    document.body.append(d);
+    d.querySelector("#newVerGo").onclick=async()=>{try{const rs=await navigator.serviceWorker?.getRegistrations?.();for(const x of rs||[])await x.update();const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.reload()};
+  }catch(e){}
+}
+setTimeout(checkNewVersion,1500);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkNewVersion()});
 const onl=()=>document.body.classList.toggle("off",!navigator.onLine);addEventListener("online",onl);addEventListener("offline",onl);onl();
 
 function dialog(html,buttons){return new Promise(res=>{const d=document.createElement("div");d.className="dlg";d.innerHTML=`<div>${html}<div class="bar" style="margin-top:16px">${buttons.map((b,i)=>`<button data-i="${i}" class="${b.cls||""}">${esc(b.label)}</button>`).join("")}</div></div>`;d.addEventListener("click",e=>{const b=e.target.closest("button[data-i]");if(b){d.remove();res(buttons[+b.dataset.i].value)}});document.body.append(d)})}
