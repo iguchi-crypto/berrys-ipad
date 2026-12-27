@@ -285,7 +285,7 @@ function mergeSettings(saved){
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2600)}
 // ================= この iPad の中の保存（IndexedDB）。今までのサーバーの代わり =================
 // しくみは今までと同じ: 1回の保存 = 1つの版。上書きせずに版を足し、一番新しい版を表示します。
-const APP_VER="2026.12.27-1";
+const APP_VER="2026.12.27-2";
 const BUILTIN_IMPORTS=[];
 const KINDS={kansui:r=>r.date,ec:r=>r.date+"_"+r.house,growth:r=>"w"+r.week+"_"+r.house,weather:r=>r.date,env:r=>r.date+"_"+r.house,machine:r=>r.date,calib:r=>r.date+"_"+r.lid,chlorine:r=>r.date+"_"+r.lid,fert:r=>"f"+r.lid,recipe:r=>"r"+r.lid,cost:r=>"c"+r.lid,draft:r=>r.dkey};
 const DB={db:null,recs:[],sets:[]};
@@ -2197,7 +2197,7 @@ function renderSettings(keep){
   <fieldset style="margin-top:24px"><legend>Numbers の過去データ（アプリに入っています）</legend><div id="impBox" class="meta">読み込み中…</div></fieldset>`;
   renderLogs();renderIpadFiles();
   const bkShow=()=>api("/api/backup").then(b=>{const L=b.list,last=L[L.length-1],ymdF=y=>`${y.slice(0,4)}/${+y.slice(4,6)}/${+y.slice(6)}`;
-    $("#bkBox").innerHTML=`<p style="margin:0 0 6px">1日1回、記録（古い版も含む全部）と設定を、日付つきの1つのファイルにまとめて保存しています。${b.keep}日分残し、それより古いものは消します。元の記録は変えません。</p><div class="path">${esc(b.root)}</div>
+    $("#bkBox").innerHTML=`<p style="margin:0 0 6px">1日1回、記録（古い版も含む全部）と設定を、日付つきの1つのファイルにまとめて保存しています。${b.keep}日分残し、それより古いものは消します（毎月1日の分は消さずに残します。1日に起動しなかった月は、その月の最初の日の分）。元の記録は変えません。</p><div class="path">${esc(b.root)}</div>
     <p>${last?`<span class="ok">最新: ${ymdF(last.ymd)}</span>（${(last.bytes/1048576).toFixed(1)} MB）　保存してある日数: ${L.length} 日`:`<span class="ng">まだバックアップがありません</span>`}</p>
     <p class="meta">アプリ（黒い画面）を起動したときと、起動している間は1時間ごとに確かめて、その日の分がなければ保存します。中身は「ベリーズ管理記録_日付.json.gz」で、Mac ではダブルクリックで開けます。</p>`}).catch(()=>{$("#bkBox").textContent="バックアップの情報を読めませんでした（start.command を起動し直してください）"});
   if($("#bkBox")){bkShow();$("#bkNow").onclick=async()=>{const b=$("#bkNow");b.disabled=true;b.textContent="保存中…";try{const r=await api("/api/backup",{});toast(r.ok?`バックアップを保存しました（${r.count} ファイル）`:"バックアップできませんでした: "+r.error)}catch(e){toast(e.message)}b.disabled=false;b.textContent="今すぐバックアップ";bkShow()}}
