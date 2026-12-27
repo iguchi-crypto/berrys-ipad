@@ -285,7 +285,7 @@ function mergeSettings(saved){
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2600)}
 // ================= この iPad の中の保存（IndexedDB）。今までのサーバーの代わり =================
 // しくみは今までと同じ: 1回の保存 = 1つの版。上書きせずに版を足し、一番新しい版を表示します。
-const APP_VER="2026.12.27-5";
+const APP_VER="2026.12.27-7";
 const BUILTIN_IMPORTS=[];
 const KINDS={kansui:r=>r.date,ec:r=>r.date+"_"+r.house,growth:r=>"w"+r.week+"_"+r.house,weather:r=>r.date,env:r=>r.date+"_"+r.house,machine:r=>r.date,calib:r=>r.date+"_"+r.lid,chlorine:r=>r.date+"_"+r.lid,fert:r=>"f"+r.lid,recipe:r=>"r"+r.lid,cost:r=>"c"+r.lid,draft:r=>r.dkey};
 const DB={db:null,recs:[],sets:[]};
@@ -2194,6 +2194,7 @@ function renderSettings(keep){
     <p style="margin:0 0 6px">記録はこの iPad の中に保存されています（${INFO.count} 件の版）。iPad をなくしたり壊れたりしたときのために、<b>週に1回は「書き出し」</b>で OneDrive に保存してください。</p>
     <p class="meta">前回の書き出し: ${LS.get("lastExport",0)?new Date(LS.get("lastExport",0)).toLocaleString("ja-JP"):'<span class="ng">まだ書き出していません</span>'}${INFO.persist?"":"　<span class='ng'>※ホーム画面のアイコンから開くと、記録が消されにくくなります</span>"}</p>
     <div class="bkup"><button class="primary" id="btnExport">⬆ 書き出し</button><button id="btnImport">⬇ 読み込み</button></div>
+    <p class="meta" style="margin:6px 0 0">このアプリの版: <b>${esc(APP_VER)}</b></p>
     <input type="file" id="fileImport" accept=".json,application/json" hidden>
     <details><summary class="meta">使い方</summary><div class="meta" style="line-height:1.8">
       <b>書き出し</b>: 押すと共有の画面が出ます。「"ファイル"に保存」→「OneDrive」→「000山西共有」→「<b>! belizeアプリ</b>」フォルダを選んで「保存」。パソコン版の「設定」→「iPad版の記録を読み込む」を押すと見つけて取り込み、ファイルは「ベリーズ管理記録/iPad取り込み/取り込み済み」へ移ります（消えません）。<br>
@@ -2237,7 +2238,7 @@ function renderSettings(keep){
   <fieldset style="margin-top:24px"><legend>センサーの校正・塩素タブレット</legend><p class="meta" style="margin-top:0">記録は上の「校正・タブレット」ボタンの画面に移りました。</p><div class="bar"><button type="button" onclick="show('upkeep')">校正・タブレットを開く</button></div></fieldset>
   ${INFO&&INFO.platform?`<fieldset style="margin-top:24px"><legend>記録の自動バックアップ</legend><div id="bkBox" class="meta">読み込み中…</div><div class="bar"><button type="button" id="bkNow">今すぐバックアップ</button></div></fieldset>`:""}
   <fieldset style="margin-top:24px"><legend>Numbers の過去データ（アプリに入っています）</legend><div id="impBox" class="meta">読み込み中…</div></fieldset>`;
-  renderLogs();renderIpadFiles();
+  renderLogs();if(typeof renderIpadFiles==="function")renderIpadFiles();
   const bkShow=()=>api("/api/backup").then(b=>{const L=b.list,last=L[L.length-1],ymdF=y=>`${y.slice(0,4)}/${+y.slice(4,6)}/${+y.slice(6)}`;
     $("#bkBox").innerHTML=`<p style="margin:0 0 6px">1日1回、記録（古い版も含む全部）と設定を、日付つきの1つのファイルにまとめて保存しています。${b.keep}日分残し、それより古いものは消します（毎月1日の分は消さずに残します。1日に起動しなかった月は、その月の最初の日の分）。元の記録は変えません。</p><div class="path">${esc(b.root)}</div>
     <p>${last?`<span class="ok">最新: ${ymdF(last.ymd)}</span>（${(last.bytes/1048576).toFixed(1)} MB）　保存してある日数: ${L.length} 日`:`<span class="ng">まだバックアップがありません</span>`}</p>
